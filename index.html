@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2a0f3d">
+<title>Grand Total Absurd II</title>
+<link rel="icon" href="assets/gift.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="stats">
+    <div id="hpbar"><i id="hpfill"></i><span id="hptxt">100</span></div>
+    <div id="cash">💵 0 ₽</div>
+    <div id="acct">🏦 0 ₽</div>
+    <div id="stars"></div>
+  </div>
+  <div id="clock">День 1 · 08:00</div>
+  <div id="weapon"></div>
+  <div id="quest"></div>
+  <div id="street"></div>
+  <div id="toast"></div>
+</div>
+
+<div id="btns" class="hidden">
+  <button id="bMenu" class="rb small">⏸</button>
+  <button id="bMap" class="rb small">🗺</button>
+  <button id="bPhone" class="rb small">📱</button>
+  <button id="bWeap" class="rb small">🔫</button>
+  <button id="bGift" class="rb gift hidden">🎁</button>
+  <button id="bAct" class="rb act">E</button>
+</div>
+
+<!-- TITLE -->
+<div id="title" class="overlay">
+  <div class="tbox">
+    <canvas id="tlogo" width="220" height="170"></canvas>
+    <h1>GRAND TOTAL<br>ABSURD <span>II</span></h1>
+    <p class="sub">остров Сливоград · Фиджи</p>
+    <div id="loadbar"><i id="loadfill"></i></div>
+    <div id="loadtxt">Загрузка…</div>
+    <button id="bPlay" class="big hidden">▶ Играть</button>
+    <button id="bNew" class="big alt hidden">Новая игра</button>
+    <p class="help">ПК: WASD — ходьба, мышь — прицел и стрельба, E — действие, Q — оружие, M — карта, P — телефон.<br>Телефон: левый большой палец — джойстик, касание в любом месте — прицелиться и стрелять.</p>
+  </div>
+</div>
+
+<!-- DIALOGUE -->
+<div id="dlg" class="hidden">
+  <img id="dlgImg" alt="">
+  <div class="dtxt"><b id="dlgName"></b><p id="dlgText"></p><small>нажми, чтобы продолжить ▸</small></div>
+</div>
+
+<!-- PHONE -->
+<div id="phone" class="modal hidden">
+  <div class="mcard">
+    <h2>📱 Телефон</h2>
+    <div id="phDisp">&nbsp;</div>
+    <div id="phNotes"></div>
+    <div id="phPad"></div>
+    <div class="row"><button id="phCall" class="big">📞 Позвонить</button><button id="phClose" class="big alt">Закрыть</button></div>
+  </div>
+</div>
+
+<!-- SHOP / BANK -->
+<div id="shop" class="modal hidden">
+  <div class="mcard">
+    <img id="shopLogo" class="hidden" alt="">
+    <h2 id="shopTitle"></h2>
+    <div id="shopInfo"></div>
+    <div id="shopList"></div>
+    <div class="row"><button id="shopClose" class="big alt">Выйти</button></div>
+  </div>
+</div>
+
+<!-- MAP -->
+<div id="mapwrap" class="modal hidden">
+  <canvas id="mc"></canvas>
+  <div id="mapbar">
+    <span>Нажми на карту — поставить метку 📍</span>
+    <button id="mapClear" class="big alt">Убрать метку</button>
+    <button id="mapClose" class="big">Закрыть</button>
+  </div>
+</div>
+
+<!-- MENU -->
+<div id="menu" class="modal hidden">
+  <div class="mcard">
+    <h2>Пауза</h2>
+    <div class="col">
+      <button id="mResume" class="big">Продолжить</button>
+      <button id="mWait" class="big alt">⏩ Ждать 1 час</button>
+      <button id="mSound" class="big alt">🔊 Звук: вкл</button>
+      <button id="mNew" class="big alt">Новая игра</button>
+    </div>
+    <p class="help" id="mInfo"></p>
+  </div>
+</div>
+
+<!-- CUTSCENE -->
+<div id="cut" class="overlay hidden">
+  <div class="cbox">
+    <canvas id="cutc" width="320" height="260"></canvas>
+    <div id="cutTxt"></div>
+    <small>нажми, чтобы пропустить ▸</small>
+  </div>
+</div>
+
+<!-- BIG MESSAGE -->
+<div id="big" class="overlay hidden"><div class="bigbox"><h2 id="bigT"></h2><p id="bigP"></p><button id="bigOk" class="big">Ок</button></div></div>
+
+<audio id="aunt" preload="auto"></audio>
+
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+<script src="js/story.js"></script>
+</body>
+</html>

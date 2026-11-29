@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 150" width="420" height="150">
+  <rect width="420" height="150" rx="22" fill="#0e6b36"/>
+  <circle cx="75" cy="75" r="52" fill="#21c05a" stroke="#fff" stroke-width="6"/>
+  <path d="M48 78 L68 98 L106 52" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="145" y="72" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="44" fill="#fff">СБЕБРА</text>
+  <text x="145" y="114" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="44" fill="#ffe45e">БАНК</text>
+  <text x="318" y="114" font-family="Arial,sans-serif" font-size="15" fill="#c9ffd9">бебра внутри</text>
+</svg>

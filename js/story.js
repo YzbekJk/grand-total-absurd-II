@@ -1,0 +1,424 @@
+'use strict';
+/* ======================  GTA II — интерфейс, интерьеры, сюжет, сохранения  ====================== */
+
+/* ---------- UI ---------- */
+const PORTRAIT = { hero: 'assets/hero_idle/000.webp', grandma: 'assets/grandma.png', man: 'assets/man.png', woman: 'assets/woman.png', cat: 'assets/cat.png',
+  type1: 'assets/type1.png', type2: 'assets/type2.png', gift: 'assets/gift.png', aunt: 'assets/aunt/000.webp', guard: 'assets/man.png', voice: null, narrator: null };
+const WHO = { hero: 'Ты', grandma: 'Бабушка', man: 'Прохожий', woman: 'Менеджер ПВЗ', cat: 'Кот', type1: 'Тип', type2: 'Тип 2', aunt: 'Тётка', guard: 'Охранник', voice: 'Голос в трубке', narrator: '' };
+let dlg = null, bigCb = null;
+const UI = {
+  anyOpen() { return dlg !== null || !$('title').classList.contains('hidden') || ['phone', 'shop', 'mapwrap', 'menu', 'cut', 'big'].some(i => !$(i).classList.contains('hidden')); },
+  dlgOpen() { return dlg !== null; },
+  say(lines, done) { dlg = { lines, i: 0, done }; this.dlgShow(); },
+  dlgShow() {
+    const l = dlg.lines[dlg.i]; $('dlg').classList.remove('hidden');
+    const src = PORTRAIT[l.w]; const im = $('dlgImg'); if (src) { im.src = src; im.style.display = ''; } else im.style.display = 'none';
+    $('dlgName').textContent = l.n || WHO[l.w] || ''; $('dlgText').textContent = l.t;
+  },
+  dlgNext() { if (!dlg) return; dlg.i++; if (dlg.i >= dlg.lines.length) { const d = dlg.done; dlg = null; $('dlg').classList.add('hidden'); if (d) d(); } else this.dlgShow(); },
+  big(t, p, ok) { $('bigT').textContent = t; $('bigP').textContent = p; bigCb = ok || null; $('big').classList.remove('hidden'); },
+  closeTop() { for (const i of ['phone', 'shop', 'mapwrap', 'menu']) if (!$(i).classList.contains('hidden')) { $(i).classList.add('hidden'); return; } },
+  hud() {
+    $('cash').textContent = '💵 ' + S.cash + ' ₽'; $('acct').textContent = '🏦 ' + S.bank + ' ₽';
+    $('hpfill').style.width = clamp(S.hp, 0, 100) + '%'; $('hptxt').textContent = Math.max(0, Math.round(S.hp));
+    const st = Math.ceil(S.wanted - 0.001); $('stars').textContent = st > 0 ? '⭐'.repeat(st) : '';
+    $('weapon').textContent = S.cur === 'fist' ? '👊 Кулаки' : GUNS[S.cur].n + ' · ' + S.ammo[S.cur];
+    $('quest').textContent = questText(); $('clock').textContent = clockStr();
+    $('bGift').classList.toggle('hidden', !(S.hasGift && !S.giftOpened && S.q === 'return' && !SC));
+    $('bWeap').classList.toggle('hidden', weaponList().length < 2);
+  },
+  tick() { this.hud(); },
+  hudTick() {
+    const it = getInteract(); const b = $('bAct');
+    if (it) { b.textContent = it.label.length > 24 ? it.label.slice(0, 22) + '…' : it.label; b.classList.remove('off'); b.style.fontSize = it.label.length > 12 ? '12px' : '15px'; } else { b.textContent = 'E'; b.classList.add('off'); b.style.fontSize = '15px'; }
+    $('street').textContent = SC ? SC.title : (P.car ? '🚗 ' : '') + streetAt(P.x, P.y).name;
+  },
+  openMap() { $('mapwrap').classList.remove('hidden'); drawMap(); },
+  openPhone() { phoneOpen(); },
+  openMenu() { $('mInfo').textContent = clockStr() + '  ·  наличные ' + S.cash + ' ₽ · на счёте ' + S.bank + ' ₽'; $('mSound').textContent = '🔊 Звук: ' + (S.sound ? 'вкл' : 'выкл'); $('menu').classList.remove('hidden'); },
+  shop(o) { // o: {title, logo, build:()=>({info, rows:[{t,s,btns:[{t,fn,cls,dis}]}]})}
+    const render = () => {
+      const d = o.build(); $('shopTitle').textContent = o.title; const lg = $('shopLogo'); if (o.logo) { lg.src = o.logo; lg.classList.remove('hidden'); } else lg.classList.add('hidden');
+      $('shopInfo').textContent = d.info || ''; const list = $('shopList'); list.innerHTML = '';
+      d.rows.forEach(r => {
+        const row = document.createElement('div'); row.className = 'item'; const left = document.createElement('div'); left.innerHTML = '<b>' + r.t + '</b>' + (r.s ? '<small>' + r.s + '</small>' : ''); row.appendChild(left);
+        const bw = document.createElement('div'); bw.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end';
+        r.btns.forEach(b => { const bt = document.createElement('button'); bt.textContent = b.t; if (b.cls) bt.className = b.cls; bt.disabled = !!b.dis; bt.onclick = () => { b.fn(); UI.hud(); render(); }; bw.appendChild(bt); });
+        row.appendChild(bw); list.appendChild(row);
+      });
+    };
+    render(); $('shop').classList.remove('hidden');
+  },
+};
+$('bigOk').onclick = () => { $('big').classList.add('hidden'); const c = bigCb; bigCb = null; if (c) c(); };
+$('dlg').addEventListener('pointerdown', e => { e.stopPropagation(); UI.dlgNext(); });
+$('shopClose').onclick = () => $('shop').classList.add('hidden');
+$('bAct').onclick = () => doAction();
+$('bWeap').onclick = cycleWeapon; $('bMap').onclick = () => UI.openMap(); $('bPhone').onclick = () => phoneOpen(); $('bMenu').onclick = () => UI.openMenu(); $('bGift').onclick = () => openGift();
+$('mapClose').onclick = () => $('mapwrap').classList.add('hidden');
+$('mapClear').onclick = () => { S.waypoint = null; drawMap(); };
+$('mResume').onclick = () => $('menu').classList.add('hidden');
+$('mWait').onclick = () => { S.tmin += 60; if (S.tmin >= 1440) { S.tmin -= 1440; S.day++; } $('menu').classList.add('hidden'); toast('⏩ Прошёл час'); UI.hud(); };
+$('mSound').onclick = () => { S.sound = !S.sound; UI.openMenu(); };
+$('mNew').onclick = () => { if (confirm('Начать новую игру? Прогресс сотрётся.')) { localStorage.removeItem('gta2_v1'); location.reload(); } };
+
+/* ---------- сохранение ---------- */
+function saveGame() { try { localStorage.setItem('gta2_v1', JSON.stringify({ S, out: G.lastOut || null, pos: SC ? null : { x: P.x, y: P.y } })); } catch (e) { } }
+function loadGame() { try { return JSON.parse(localStorage.getItem('gta2_v1')); } catch (e) { return null; } }
+
+/* ---------- карта ---------- */
+const mc = $('mc'), mctx = mc.getContext('2d'); let mapT = null;
+function drawMap() {
+  const r = mc.getBoundingClientRect(); mc.width = r.width * DPR; mc.height = r.height * DPR;
+  const pad = 14, sc = Math.min((r.width - pad * 2) / (ISL.x1 - ISL.x0 + 160), (r.height - pad * 2) / (ISL.y1 - ISL.y0 + 160));
+  const ox = r.width / 2 - ((ISL.x0 + ISL.x1) / 2) * sc, oy = r.height / 2 - ((ISL.y0 + ISL.y1) / 2) * sc; mapT = { sc, ox, oy };
+  const c = mctx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.fillStyle = '#2a79b8'; c.fillRect(0, 0, r.width, r.height);
+  const X = x => x * sc + ox, Y = y => y * sc + oy;
+  c.fillStyle = '#ecdca0'; c.fillRect(X(ISL.x0 - 40), Y(ISL.y0 - 40), (ISL.x1 - ISL.x0 + 80) * sc, (ISL.y1 - ISL.y0 + 80) * sc);
+  c.fillStyle = '#6aa84f'; c.fillRect(X(ISL.x0 + 90), Y(ISL.y0 + 90), (ISL.x1 - ISL.x0 - 180) * sc, (ISL.y1 - ISL.y0 - 180) * sc);
+  HY.forEach((y, k) => { c.fillStyle = k === 2 ? '#ffd23f' : '#fff'; c.fillRect(X(ISL.x0), Y(y - HWID[k] / 2), (ISL.x1 - ISL.x0) * sc, HWID[k] * sc); });
+  VX.forEach(x => { c.fillStyle = '#fff'; c.fillRect(X(x - VWID / 2), Y(ISL.y0), VWID * sc, (ISL.y1 - ISL.y0) * sc); });
+  for (const b of BUILDINGS) { c.fillStyle = KIND[b.kind].roof; c.fillRect(X(b.x), Y(b.y), b.w * sc, b.h * sc); }
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  const ic = { bank: '🏦', gun: '🔫', pvz: '📦', police: '👮', pharm: '💊', cafe: '🌯' };
+  for (const b of BUILDINGS) if (ic[b.kind]) { c.font = Math.max(14, 30 * sc) + 'px sans-serif'; c.fillText(ic[b.kind], X(b.x + b.w / 2), Y(b.y + b.h / 2)); }
+  c.font = '800 ' + Math.max(11, 30 * sc) + 'px system-ui'; c.lineWidth = 4; c.strokeStyle = '#000'; c.fillStyle = '#fff';
+  STREETS.forEach(s => { if (s.h) { c.strokeText(s.name, X(ISL.x0 + 330), Y(s.pos)); c.fillText(s.name, X(ISL.x0 + 330), Y(s.pos)); c.strokeText(s.name, X(ISL.x1 - 330), Y(s.pos)); c.fillText(s.name, X(ISL.x1 - 330), Y(s.pos)); }
+    else { c.save(); c.translate(X(s.pos), Y(ISL.y0 + 260)); c.rotate(-Math.PI / 2); c.strokeText(s.name, 0, 0); c.fillText(s.name, 0, 0); c.restore(); c.save(); c.translate(X(s.pos), Y(ISL.y1 - 260)); c.rotate(-Math.PI / 2); c.strokeText(s.name, 0, 0); c.fillText(s.name, 0, 0); c.restore(); } });
+  c.font = '800 ' + Math.max(16, 44 * sc) + 'px system-ui'; c.fillStyle = '#ffe45e'; c.strokeText('СЛИВОГРАД · Фиджи', X(3450), Y(ISL.y0 - 5)); c.fillText('СЛИВОГРАД · Фиджи', X(3450), Y(ISL.y0 - 5));
+  const home = SPECIAL.home; c.font = Math.max(16, 34 * sc) + 'px sans-serif'; c.fillText('🏠', X(home.x + home.w / 2), Y(home.y + home.h / 2));
+  const q = questTarget(); if (q) { c.font = Math.max(20, 44 * sc) + 'px sans-serif'; c.fillText('❗', X(q.x), Y(q.y)); }
+  if (S.waypoint) { c.font = Math.max(22, 46 * sc) + 'px sans-serif'; c.fillText('📍', X(S.waypoint.x), Y(S.waypoint.y)); }
+  const pp = SC ? (G.lastOut || { x: SPECIAL.home.front.x, y: SPECIAL.home.front.y }) : P;
+  c.fillStyle = '#ff2d55'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(X(pp.x), Y(pp.y), 9, 0, 7); c.stroke(); c.fill();
+  c.fillStyle = '#fff'; c.font = '700 13px system-ui'; c.fillText('Ты', X(pp.x), Y(pp.y) - 18);
+  c.textBaseline = 'alphabetic';
+}
+mc.addEventListener('pointerdown', e => {
+  if (!mapT) return; const r = mc.getBoundingClientRect(), x = (e.clientX - r.left - mapT.ox) / mapT.sc, y = (e.clientY - r.top - mapT.oy) / mapT.sc;
+  if (x < ISL.x0 - 100 || x > ISL.x1 + 100 || y < ISL.y0 - 100 || y > ISL.y1 + 100) return;
+  S.waypoint = { x, y }; sfx.ok(); drawMap();
+});
+
+/* ---------- телефон ---------- */
+let phStr = '';
+function phoneOpen() {
+  phStr = ''; $('phDisp').innerHTML = '&nbsp;'; $('phone').classList.remove('hidden');
+  const pad = $('phPad'); if (!pad.children.length) { ['1', '2', '3', '4', '5', '6', '7', '8', '9', '←', '0', '#'].forEach(k => { const b = document.createElement('button'); b.textContent = k; b.onclick = () => { if (k === '←') phStr = phStr.slice(0, -1); else if (phStr.length < 12) phStr += k; phShow(); }; pad.appendChild(b); }); const m = document.createElement('div'); m.id = 'phMsg'; m.style.gridColumn = '1/4'; pad.after(m); }
+  $('phMsg').textContent = ''; const n = $('phNotes'); n.innerHTML = '';
+  if (S.noteSeen) { const b = document.createElement('button'); b.textContent = '📞 43-43-43 «Звони если нету денег»'; b.onclick = () => { phStr = '434343'; phShow(); }; n.appendChild(b); }
+}
+function phShow() { const s = phStr.length > 6 ? phStr : phStr.replace(/(\d\d)(?=\d)/g, '$1-'); $('phDisp').textContent = s || ' '; }
+$('phClose').onclick = () => $('phone').classList.add('hidden');
+$('phCall').onclick = () => {
+  const n = phStr, msg = $('phMsg');
+  if (n === '434343') {
+    if (S.q === 'call') {
+      $('phone').classList.add('hidden');
+      say([{ w: 'voice', t: 'Привет, ты по поводу денег?' }, { w: 'hero', t: 'Да' }, { w: 'voice', t: 'Завтра приходи на улицу Дыни между домами 4 и 3 в 13:56' }, { w: 'hero', t: 'Хорошо' }, { w: 'voice', t: 'Удачи, скибидист.' }],
+        () => { S.meetDay = S.day + 1; setQuest('meet'); toast('📍 Встреча завтра в 13:56 — улица Дыни'); });
+    } else msg.textContent = S.q === 'meet' || S.q === 'deliver' || S.q === 'return' || S.q === 'end' ? '«Завтра в 13:56, улица Дыни, между домами 4 и 3. Удачи, скибидист.»' : 'Сначала найди, откуда этот номер...';
+  } else if (['112', '102', '02', '03', '103'].includes(n)) msg.textContent = '«Ваш звонок очень важен для нас. Но нам лень.»';
+  else if (n === '') msg.textContent = 'Набери номер.'; else msg.textContent = 'Абонент не абонент. (В Сливограде 6-значные номера.)';
+};
+
+/* ---------- сюжет ---------- */
+function questText() {
+  switch (S.q) {
+    case 'start': return '🏠 Поговори с бабушкой';
+    case 'job': return '💼 Устройся на работу: ПВЗ «Дикие сливы» (ул. Марсика, 5)';
+    case 'steal': return '📦 Своруй любую коробку из ПВЗ (ул. Марсика, 5) и неси домой';
+    case 'run_home': return '🏃 Убеги от охранника домой (ул. Марсика, 1)';
+    case 'open_box': return '📦 Открой коробку на столе дома';
+    case 'call': return '📱 Позвони по номеру 43-43-43 (кнопка 📱)';
+    case 'meet': return '🕐 День ' + S.meetDay + ', 13:56 — ул. Дыни, между домами 3 и 4';
+    case 'deliver': return '🎁 Отдай подарок: ул. Щавеля, д. 5, кв. 333 (2 этаж)';
+    case 'return': return '↩ Вернись к типам на ул. Дыни';
+    default: return '🐷 Заданий пока нет — жди следующего релиза';
+  }
+}
+function questTarget() {
+  switch (S.q) {
+    case 'job': case 'steal': return SPECIAL.pvz.front;
+    case 'run_home': case 'open_box': return SPECIAL.home.front;
+    case 'meet': case 'return': return SPECIAL.meet;
+    case 'deliver': return SPECIAL.shchav5.front;
+  } return null;
+}
+function setQuest(q) { S.q = q; const t = questTarget(); S.waypoint = t ? { x: t.x, y: t.y } : null; UI.hud(); saveGame(); }
+function meetCheck() {
+  const ready = S.day >= S.meetDay && S.tmin >= 13 * 60 + 56;
+  if (!ready) { if (!SC && dist(P.x, P.y, SPECIAL.meet.x, SPECIAL.meet.y) < 260 && T - (G.hintT || -99) > 25) { G.hintT = T; toast('Тут никого. Приходи в ' + (S.day >= S.meetDay ? '13:56' : 'день ' + S.meetDay + ', 13:56')); } return; }
+  ensureTypes();
+}
+function ensureTypes() {
+  if (G.types && G.types.t1.alive !== undefined && G.peds.includes(G.types.t1)) return;
+  const m = SPECIAL.meet; const mk = (k, x) => { const p = mkPed(k, x, m.y); p.invul = true; p.static = true; p.hp = 1e9; p.face = x < m.x ? 1 : -1; return p; };
+  const t1 = mk('type1', m.x - 40), t2 = mk('type2', m.x + 40); t2.special = { label: 'Поговорить', fn: () => typesTalk() };
+  G.peds.push(t1, t2); G.types = { t1, t2 };
+}
+function typesTalk() {
+  if (S.q === 'meet') startMeet(); else if (S.q === 'return') returnTalk();
+  else if (S.q === 'deliver') say([{ w: 'type2', t: 'Чего стоишь? Тётка на Щавеля, дом 5, квартира 333 ждёт подарок.' }]);
+  else say([{ w: 'type2', t: 'Заданий пока нет. Разраб ленивый.' }]);
+}
+function startMeet() {
+  say([{ w: 'type2', t: 'ну что привет' }, { w: 'hero', t: 'Привет' }, { w: 'type2', t: 'Смотри если хочешь денег то у меня для тебя есть 1 задание' }, { w: 'hero', t: 'Какое?' },
+  { w: 'type2', t: 'Смотри на улице щавеля дом 5 квартира 333 живёт тетка, ей надо отдать этот подарок' }, { w: 'narrator', t: '(Тип 2 протягивает тебе подарок 🎁)' }],
+    () => { S.hasGift = true; S.giftOpened = false; setQuest('deliver'); toast('🎁 Получен подарок'); sfx.ok(); });
+}
+function returnTalk() {
+  say([{ w: 'type2', t: 'Отдал?' }, { w: 'hero', t: 'Отдал.' }, { w: 'narrator', t: 'Так как разраб дальше не прописал сюжет и он жирная свинота, то пока посидишь без заданий до следующего релиза.' }],
+    () => { setQuest('end'); UI.big('🐷 Конец сюжета (пока)', 'Сюжет закончился — до следующего релиза.\nА пока гуляй по Сливограду: грабь банки, угоняй машины, клади деньги на счёт в СБЕБРАБАНКЕ.'); });
+}
+function openGift() {
+  if (!S.hasGift || S.giftOpened) return; S.giftOpened = true;
+  say([{ w: 'narrator', t: 'Ты открыл подарок... Внутри лежала слива 🟣' }, { w: 'narrator', t: 'Ты съел её. Вкусно.' }], () => { S.hp = Math.min(100, S.hp + 20); toast('🟣 Вкусно! +20 HP'); UI.hud(); });
+}
+function typesNearTick() {
+  if ((S.q === 'meet' || S.q === 'return') && G.types && !SC && !UI.anyOpen() && dist(P.x, P.y, SPECIAL.meet.x, SPECIAL.meet.y) < 110 && T - (G.talkT || -99) > 3 && G.peds.includes(G.types.t2)) {
+    if (S.q === 'meet' && !(S.day >= S.meetDay && S.tmin >= 13 * 60 + 56)) return; G.talkT = T; typesTalk();
+  }
+}
+setInterval(() => { if (G.running) typesNearTick(); }, 400);
+
+/* ---------- двери ---------- */
+function doorInteract(b) {
+  if (b.isHome) return { label: 'Домой', fn: () => enterInterior(b) };
+  if (b.kind === 'hrush') {
+    if (S.unlocked[b.id]) return { label: 'Войти в подъезд', fn: () => enterInterior(b) };
+    if (b.mission && S.q === 'deliver') return { label: '🦵 Выбить дверь', fn: () => kickDoor(b) };
+    if (S.keys > 0) return { label: '🔑 Открыть ключами', fn: () => { if (b.keyFits) { S.unlocked[b.id] = true; toast('🔑 Ключ подошёл! Подъезд открыт'); sfx.ok(); } else { toast('Ключи не подходят к этому подъезду'); sfx.hit(); } } };
+    return { label: 'Подъезд 🔒', fn: () => toast('Домофон: заперто. Нужны ключи (их можно найти или отобрать у кого-нибудь)') };
+  }
+  return { label: 'Войти', fn: () => enterInterior(b) };
+}
+function kickDoor(b) {
+  toast('🦵 БАМ! Дверь подъезда выбита!'); sfx.hit(); P.shake = 0.35; S.unlocked[b.id] = true; S.brokenDoor = true; G.fx.push({ t: 0, x: b.door.x + b.door.w / 2, y: b.door.y + 10, k: 'punch' });
+}
+
+/* ---------- интерьеры ---------- */
+function mkRoom(b, o) { return Object.assign({ b, solids: [], items: [], npcs: [], deco: [], top: 44, parent: null, drops: [], floor: '#a88660', wall: '#d9c9a8', title: b ? b.name : '' }, o); }
+function enterInterior(b, floor) {
+  G.lastOut = { x: b.front.x, y: b.front.y }; G.bullets = [];
+  SC = makeInterior(b, floor || 1); P.x = SC.spawn.x; P.y = SC.spawn.y; P.car = null; P.idleT = 0; sfx.ok();
+  if (S.guardActive && SC.b && SC.b.isHome) { S.guardActive = false; G.peds = G.peds.filter(p => !p.guard); toast('Охранник потерял тебя'); }
+  if (SC.b && SC.b.isHome && S.hasBox && S.q === 'run_home') { S.guardActive = false; setQuest('open_box'); toast('Ты дома! Открой коробку на столе'); }
+  UI.hud();
+}
+function leaveInterior() {
+  const prev = SC; G.bullets = [];
+  if (prev.parent) { SC = prev.parent; P.x = prev.retX || SC.spawn.x; P.y = prev.retY || SC.spawn.y; return; }
+  const b = prev.b; SC = null; P.x = b.front.x; P.y = b.front.y; P.idleT = 0; G.cam.x = P.x; G.cam.y = P.y;
+  if (S.guardActive) { const g = mkPed('guard', b.front.x, b.front.y); g.guard = true; g.hp = 90; G.peds.push(g); toast('🏃 Охранник за тобой!'); }
+  if (S.wanted >= 1) { G.lastCrime = T; }
+}
+function addItem(sc, x, y, r, label, fn, cond) { sc.items.push({ x, y, r, label, fn, cond }); }
+function solid(sc, x, y, w, h, col, label, emo) { const s = { x, y, w, h, col, label, emo }; sc.solids.push(s); return s; }
+function lootAt(key, rich) {
+  if (S.looted[key] === S.day) { toast('Здесь уже пусто'); return; } S.looted[key] = S.day; const r = Math.random();
+  if (r < 0.14) { S.keys++; toast('🔑 Нашёл ключи! (' + S.keys + ')'); } else if (r < 0.26) { const w = ['pistol', 'smg', 'shotgun'].filter(x => S.weapons[x]); if (w.length) { const k = pick(w); const a = GUNS[k].pack; S.ammo[k] += a; toast('🔫 Нашёл патроны: +' + a); } else { const a = rint(30, 120); S.cash += a; toast('+' + a + ' ₽'); } } else if (r < 0.34) toast('Пусто... только пыль и носки.');
+  else { const a = rint(rich ? 60 : 20, rich ? 340 : 190); S.cash += a; toast('💵 +' + a + ' ₽'); sfx.coin(); }
+  UI.hud();
+}
+function makeInterior(b, floor) {
+  if (b.isHome) return makeHome(b);
+  if (b.kind === 'hrush') return makePodyezd(b, floor);
+  if (b.kind === 'house') return makeHouse(b, 'house');
+  return makeShop(b);
+}
+function exitItem(sc, label) { sc.exit = { x: sc.w / 2, y: sc.h - 4 }; addItem(sc, sc.w / 2, sc.h - 34, 70, label || 'Выйти', () => leaveInterior()); sc.spawn = { x: sc.w / 2, y: sc.h - 60 }; }
+function makeHome(b) {
+  const sc = mkRoom(b, { w: 620, h: 440, floor: '#8a6a45', wall: '#cdbf9b', title: '🏠 Хрущёвка · Марсика, 1, кв. 7', kind: 'home' });
+  solid(sc, 24, 56, 120, 150, '#7a4b8f', 'Кровать', '🛏'); solid(sc, 330, 52, 120, 40, '#2b2b34', 'Телек', '📺'); solid(sc, 530, 56, 62, 76, '#dfe8ee', 'Холодильник', '🧊');
+  solid(sc, 230, 250, 150, 70, '#a8794a', 'Стол', '🍽'); solid(sc, 190, 60, 120, 34, '#8a5a2d', 'Лавочка', '');
+  solid(sc, 500, 330, 90, 60, '#6b4a2a', 'Ковёр с оленями', '');
+  sc.solids[sc.solids.length - 1].block = false; sc.solids.pop();   // ковёр — не преграда
+  sc.deco.push({ x: 480, y: 330, w: 110, h: 70, col: '#9b2d2d', label: 'Ковёр' });
+  const gran = { kind: 'grandma', x: 252, y: 108, alive: true, hp: 99, face: 1, static: true, role: 'granny', vx: 0, vy: 0, bubT: 0, shotT: 0, invul: true }; sc.npcs.push(gran);
+  const cat = mkPed('cat', 420, 250); cat.role = 'cat'; sc.npcs.push(cat);
+  addItem(sc, 252, 130, 80, 'Поговорить с бабушкой', () => grannyTalk());
+  addItem(sc, 84, 215, 70, 'Поспать до утра 🛏', () => { UI.big('💤 Сон', 'Ты поспал до утра. HP восстановлено.', () => { skipToMorning(); toast(clockStr()); }); });
+  addItem(sc, 305, 330, 80, () => S.q === 'open_box' ? 'Открыть коробку 📦' : 'Стол', () => {
+    if (S.q === 'open_box') { S.hasBox = false; S.noteSeen = true; UI.big('📦 В коробке лежал номер', '43-43-43\nЗвони если нету денег.', () => { setQuest('call'); toast('Номер сохранён в телефоне 📱'); }); }
+    else toast('На столе лежит клеёнка и тарелка с семечками.');
+  });
+  addItem(sc, 560, 150, 70, 'Холодильник', () => { if (S.hp >= 100) toast('Ты не голоден'); else { S.hp = Math.min(100, S.hp + 15); toast('Ты съел борщ бабушки +15 HP'); UI.hud(); } });
+  addItem(sc, cat.x, cat.y, 60, 'Погладить кота', () => toast('Мяу! 🐱 (кот толстый, но ты не лучше)'), null, true);
+  sc.items[sc.items.length - 1].follow = cat;
+  exitItem(sc, 'Выйти на улицу');
+  return sc;
+}
+function grannyTalk() {
+  if (S.q === 'start') {
+    say([{ w: 'grandma', t: 'Внучок, проснулся наконец! Посмотри, как мы живём: хрущёвка, кот да я.' }, { w: 'grandma', t: 'Пенсии не хватает. Тебе надо найти работу!' }, { w: 'hero', t: 'Какую, бабуль?' },
+      { w: 'grandma', t: 'Сходи в ПВЗ «Дикие сливы» на Марсика, 5. Говорят, там берут.' }, { w: 'hero', t: 'Ладно...' }], () => { setQuest('job'); toast('Метка поставлена на карте 📍'); });
+  } else say([{ w: 'grandma', t: pick(S.q === 'job' ? ['Иди в ПВЗ, чего сидишь? Он на Марсика, 5.', 'Сливы сами работать не будут!'] : GRANNY_LINES) }]);
+}
+function makeHouse(b, kind) {
+  const sc = mkRoom(b, { w: 640, h: 440, floor: ['#a88660', '#8c9aa0', '#9a7a8a'][b.id % 3], wall: '#d9c9a8', title: b.name, kind });
+  solid(sc, 24, 54, 120, 160, ['#4a6fa5', '#a54a6f', '#6fa54a'][b.id % 3], 'Кровать', '🛏'); solid(sc, 330, 52, 100, 40, '#2b2b34', 'ТВ', '📺'); solid(sc, 560, 56, 56, 80, '#dfe8ee', 'Холодильник', '🧊');
+  solid(sc, 200, 56, 90, 36, '#8a5a2d', 'Шкаф', ''); solid(sc, 320, 190, 170, 60, '#7a4b3a', 'Диван', '🛋'); solid(sc, 340, 310, 120, 60, '#a8794a', 'Стол', '🍽'); solid(sc, 540, 330, 64, 80, '#6b4a2a', 'Комод', '');
+  addItem(sc, 245, 100, 60, 'Обыскать шкаф', () => lootAt(b.id + ':a', true)); addItem(sc, 588, 150, 60, 'Холодильник', () => lootAt(b.id + ':b', false)); addItem(sc, 572, 322, 60, 'Обыскать комод', () => lootAt(b.id + ':c', true)); addItem(sc, 84, 220, 60, 'Под матрасом', () => lootAt(b.id + ':d', true));
+  if (b.id % 3 === 0) { const c = mkPed('cat', 480, 340); c.role = 'cat'; sc.npcs.push(c); }
+  exitItem(sc); return sc;
+}
+function makePodyezd(b, floor) {
+  const sc = mkRoom(b, { w: 760, h: 300, floor: '#9a9488', wall: '#bdb5a2', title: '🏢 Подъезд · ' + b.addr + ' · ' + floor + ' этаж', kind: 'podyezd', floorN: floor, top: 70 });
+  const flats = [], base = (floor - 1) * 3; for (let i = 0; i < 3; i++) flats.push(b.mission && floor === 2 ? 331 + i : 10 + base + i + (b.id % 7) * 3);
+  flats.forEach((n, i) => {
+    const x = 170 + i * 190; sc.deco.push({ x: x - 34, y: 6, w: 68, h: 62, col: '#6b4a2a', label: 'кв. ' + n, door: true });
+    addItem(sc, x, 90, 70, 'Кв. ' + n + (b.mission && floor === 2 && n === 333 ? ' — постучать' : ' — зайти'), () => flatDoor(sc, b, n, floor));
+  });
+  if (floor === 1) { addItem(sc, 40, 190, 70, 'Выйти на улицу', () => leaveInterior()); sc.deco.push({ x: 4, y: 150, w: 24, h: 80, col: '#3a2a1a', label: 'ВЫХОД' }); }
+  else addItem(sc, 40, 190, 70, 'Спуститься ↓', () => { SC = makePodyezd(b, floor - 1); P.x = 700; P.y = 200; });
+  if (floor < 3) { addItem(sc, 720, 190, 70, 'Подняться ↑', () => { SC = makePodyezd(b, floor + 1); P.x = 60; P.y = 200; }); sc.deco.push({ x: 700, y: 140, w: 56, h: 100, col: '#777', label: 'лестница ↑' }); }
+  else sc.deco.push({ x: 700, y: 140, w: 56, h: 100, col: '#555', label: 'чердак' });
+  sc.spawn = { x: floor === 1 ? 80 : 60, y: 200 }; return sc;
+}
+function flatDoor(parent, b, n, floor) {
+  if (b.mission && floor === 2 && n === 333) { if (S.q === 'deliver' && S.hasGift) return auntKnock(); return toast('Тётка из кв. 333 тебя не ждёт.'); }
+  const key = b.id + ':' + n; const r = mulberry(b.seed + n)();
+  if (r < 0.45) { toast('🔒 Заперто. Никто не открывает.'); return; }
+  const sc = makeHouse({ id: b.id * 1000 + n, name: 'Квартира ' + n + ' · ' + b.addr, seed: b.seed, front: b.front }, 'flat'); sc.parent = parent; sc.retX = P.x; sc.retY = P.y; sc.title = 'Квартира ' + n + ' · ' + b.addr; SC = sc; P.x = sc.spawn.x; P.y = sc.spawn.y;
+}
+function makeShop(b) {
+  const k = b.kind; const theme = { pvz: ['#4e1a80', '#7b2fbf'], bank: ['#d9ead9', '#1f9d55'], gun: ['#5a4a3a', '#8a2a2a'], police: ['#9aa6c4', '#2d4aa8'], shop: ['#d6d0c0', '#3f8fcb'], cafe: ['#c9a36a', '#e0a43a'], pharm: ['#e2f0ea', '#4fbf86'] }[k];
+  const sc = mkRoom(b, { w: 640, h: 440, floor: theme[0], wall: theme[1], title: b.name, kind: k });
+  solid(sc, 150, 130, 340, 38, '#3a2a1a', k === 'bank' ? 'Касса' : k === 'pvz' ? 'Выдача' : k === 'gun' ? 'Прилавок' : 'Прилавок', '');
+  solid(sc, 20, 60, 90, 260, '#2a2a2a', k === 'gun' ? 'Витрина' : 'Стеллаж', ''); solid(sc, 530, 60, 90, 260, '#2a2a2a', k === 'pvz' ? 'Ячейки' : 'Стеллаж', '');
+  const cashier = { kind: k === 'pvz' ? 'woman' : (b.id % 2 ? 'man' : 'woman'), x: 320, y: 120, alive: true, hp: 45, face: 1, static: true, role: 'cashier', vx: 0, vy: 0, bubT: 0, shotT: 0 }; sc.npcs.push(cashier);
+  addItem(sc, 320, 190, 80, () => k === 'pvz' && S.q === 'job' ? 'Поговорить с менеджером' : cashier.alive ? (k === 'bank' ? 'Банк: касса' : k === 'police' ? 'Дежурный' : 'Купить / Ограбить') : 'Забрать из кассы', () => shopUse(b, sc, cashier));
+  if (k === 'bank') { solid(sc, 540, 330, 60, 60, '#1f9d55', 'Банкомат', '🏧'); addItem(sc, 520, 360, 60, 'Банкомат: положить на счёт', () => bankModal(b, sc, cashier)); }
+  if (k === 'pvz') {
+    const guard = { kind: 'man', x: 500, y: 320, alive: true, hp: 90, face: -1, static: true, role: 'guard', vx: 0, vy: 0, bubT: 0, shotT: 0, guardTag: true }; sc.npcs.push(guard); sc.guard = guard; guard.onDie = () => { S.guardActive = false; };
+    for (let i = 0; i < 3; i++) { sc.deco.push({ x: 40, y: 80 + i * 80, w: 50, h: 36, col: '#c99a5b', label: '📦', box: true }); addItem(sc, 110, 98 + i * 80, 52, 'Взять коробку 📦', () => takeBox(sc, guard), () => S.q === 'steal' && !S.hasBox); }
+    sc.deco.push({ x: 250, y: 60, w: 140, h: 40, col: '#c58cff', label: 'ДИКИЕ СЛИВЫ 🟣', sign: true });
+  }
+  if (k === 'bank') sc.deco.push({ x: 220, y: 54, w: 200, h: 60, logo: true });
+  exitItem(sc); return sc;
+}
+function takeBox(sc, guard) {
+  S.hasBox = true; S.guardActive = true; setQuest('run_home'); sfx.alarm(); toast('📦 Коробка у тебя! БЕГИ! Охранник проснулся!');
+  guard.static = false; guard.chase = true; SC.chasing = true;
+}
+function shopUse(b, sc, cashier) {
+  const k = b.kind;
+  if (k === 'pvz' && S.q === 'job') return interview();
+  if (!cashier.alive) { const amt = rint(100, 500); S.cash += amt; toast('Ты забрал деньги из кассы: +' + amt + ' ₽'); sfx.coin(); sc.npcs = sc.npcs.filter(n => n !== cashier); sc.items = sc.items.filter(i => i.fn.toString().indexOf('shopUse') < 0 || true); UI.hud(); return; }
+  if (k === 'bank') return bankModal(b, sc, cashier);
+  const robRow = () => ({ t: '🔫 Ограбить кассу', s: S.cur === 'fist' ? 'нужно оружие в руках' : S.robbed[b.id] === S.day ? 'касса пуста' : 'будет розыск!', btns: [{ t: 'Ограбить', cls: 'rob', fn: () => robShop(b, sc, cashier) }] });
+  if (k === 'police') { UI.shop({ title: '👮 Полиция', build: () => ({ info: 'Розыск: ' + (S.wanted > 0 ? '⭐'.repeat(Math.ceil(S.wanted)) : 'нет') + '   Наличные: ' + S.cash + ' ₽', rows: [{ t: 'Заплатить штраф', s: '400 ₽ — снять розыск', btns: [{ t: 'Заплатить', dis: S.wanted <= 0 || S.cash < 400, fn: () => { S.cash -= 400; S.wanted = 0; G.peds = G.peds.filter(p => !p.cop); toast('Розыск снят'); } }] }] }) }); return; }
+  if (k === 'gun') { UI.shop({ title: '🔫 Оружейный «БАХ»', build: () => ({ info: 'Наличные: ' + S.cash + ' ₽', rows: [
+    ...Object.keys(GUNS).map(g => ({ t: GUNS[g].n + (S.weapons[g] ? ' ✔' : ''), s: S.weapons[g] ? 'патронов: ' + S.ammo[g] + ' · +' + GUNS[g].pack + ' за ' + GUNS[g].packPrice + ' ₽' : GUNS[g].price + ' ₽ (+' + GUNS[g].ammo + ' патр.)', btns: [S.weapons[g] ? { t: '+патроны', dis: S.cash < GUNS[g].packPrice, fn: () => { S.cash -= GUNS[g].packPrice; S.ammo[g] += GUNS[g].pack; sfx.ok(); } } : { t: 'Купить', dis: S.cash < GUNS[g].price, fn: () => { S.cash -= GUNS[g].price; S.weapons[g] = true; S.ammo[g] += GUNS[g].ammo; S.cur = g; toast('Куплено: ' + GUNS[g].n); sfx.ok(); } }] })), robRow()] }) }); return; }
+  if (k === 'pvz') { UI.shop({ title: '📦 ПВЗ «Дикие сливы»', build: () => ({ info: 'Здесь выдают заказы. Для тебя — ничего нет.', rows: [robRow()] }) }); return; }
+  const items = SHOP_ITEMS[k];
+  UI.shop({ title: (k === 'shop' ? '🛒 Продукты' : k === 'cafe' ? '🌯 Шаурма у Ашота' : '💊 Аптека'), build: () => ({ info: 'Наличные: ' + S.cash + ' ₽   HP: ' + Math.round(S.hp), rows: [...items.map(it => ({ t: it.n, s: '+' + it.heal + ' HP', btns: [{ t: it.p + ' ₽', dis: S.cash < it.p || S.hp >= 100, fn: () => { S.cash -= it.p; S.hp = Math.min(100, S.hp + it.heal); sfx.ok(); } }] })), robRow()] }) });
+}
+function robShop(b, sc, cashier) {
+  if (S.cur === 'fist') { toast('Нужно оружие в руках! (кнопка 🔫)'); return; }
+  if (S.robbed[b.id] === S.day) { toast('Касса уже пуста'); return; }
+  const rg = { bank: [900, 4200], gun: [500, 1800], pvz: [200, 700], shop: [150, 800], cafe: [100, 500], pharm: [150, 600] }[b.kind] || [100, 300];
+  const amt = rint(rg[0], rg[1]); S.robbed[b.id] = S.day; S.cash += amt; crime(b.kind === 'bank' ? 3 : 2); sfx.alarm(); sfx.coin();
+  $('shop').classList.add('hidden'); toast('💰 ОГРАБЛЕНИЕ! +' + amt + ' ₽ — беги, пока не приехала полиция!'); cashier.bubble = 'Не стреляй!'; cashier.bubT = 3; UI.hud();
+}
+function bankModal(b, sc, cashier) {
+  if (!cashier.alive) return toast('Кассир не в состоянии...');
+  UI.shop({ title: 'СБЕБРАБАНК', logo: 'assets/sbebrabank.svg', build: () => ({ info: '💵 Наличные: ' + S.cash + ' ₽     🏦 На счёте: ' + S.bank + ' ₽\nСмерть сжигает наличные, но не счёт!', rows: [
+    { t: 'Положить на счёт', btns: [100, 1000].map(v => ({ t: '+' + v, dis: S.cash < v, fn: () => { S.cash -= v; S.bank += v; sfx.coin(); } })).concat([{ t: 'Всё', dis: S.cash <= 0, fn: () => { S.bank += S.cash; S.cash = 0; sfx.coin(); } }]) },
+    { t: 'Снять со счёта', btns: [100, 1000].map(v => ({ t: '−' + v, dis: S.bank < v, fn: () => { S.bank -= v; S.cash += v; sfx.coin(); } })).concat([{ t: 'Всё', dis: S.bank <= 0, fn: () => { S.cash += S.bank; S.bank = 0; sfx.coin(); } }]) },
+    { t: '🔫 Ограбить банк', s: S.cur === 'fist' ? 'нужно оружие в руках' : S.robbed[b.id] === S.day ? 'сегодня уже ограблен' : 'до 4200 ₽ и 3 звезды розыска', btns: [{ t: 'Ограбить', cls: 'rob', fn: () => robShop(b, sc, cashier) }] }] }) });
+}
+function interview() {
+  say([{ w: 'hero', t: 'Здравствуйте! Я по поводу работы.' }, { w: 'woman', t: 'Так-так... (оглядывает вас с ног до головы)' }, { w: 'woman', t: 'Нет. Мы вас не возьмём. Вы — жирный свин.' }, { w: 'hero', t: '...' }],
+    () => { UI.big('☀ На следующий день...', 'Ты проснулся с обидой и идеей.', () => { S.day++; S.tmin = 8 * 60; S.hp = 100; leaveInterior(); setQuest('steal'); toast('Своруй коробку из ПВЗ'); }); });
+}
+function auntKnock() {
+  say([{ w: 'narrator', t: '*тук-тук-тук*' }, { w: 'aunt', t: '(дверь открывается)' }, { w: 'hero', t: 'Это вам. Подарок.' }], () => { S.hasGift = false; UI.hud(); auntCutscene(() => { S.hasGift = true; S.giftOpened = false; say([{ w: 'narrator', t: 'Тётка отдала подарок обратно и закрыла дверь.' }], () => { setQuest('return'); toast('Вернись к типам на Дыни'); }); }); });
+}
+function auntCutscene(done) {
+  const au = $('aunt'); au.src = au.canPlayType('audio/mpeg') ? 'assets/aunt.mp3' : 'assets/aunt.m4a'; au.currentTime = 0; $('cut').classList.remove('hidden'); $('cutTxt').textContent = '🔊 Тётка говорит...';
+  const c = $('cutc'), x = c.getContext('2d'); let t0 = performance.now(), fin = false, raf;
+  const end = () => { if (fin) return; fin = true; cancelAnimationFrame(raf); au.pause(); $('cut').classList.add('hidden'); $('cut').onpointerdown = null; done(); };
+  const loop = () => {
+    const n = IMG.aunt.length, i = Math.min(n - 1, Math.floor((performance.now() - t0) / 1000 * 15)), im = IMG.aunt[i];
+    x.clearRect(0, 0, c.width, c.height); if (im && im.width) { const s = Math.min(c.width / im.width, c.height / im.height); x.drawImage(im, (c.width - im.width * s) / 2, c.height - im.height * s, im.width * s, im.height * s); }
+    raf = requestAnimationFrame(loop);
+  };
+  au.onended = () => setTimeout(end, 600); $('cut').onpointerdown = () => { if (performance.now() - t0 > 1500) end(); };
+  if (S.sound) { const pr = au.play(); if (pr && pr.catch) pr.catch(() => { setTimeout(end, 9000); }); } else setTimeout(end, 9000);
+  t0 = performance.now(); loop();
+}
+
+/* ---------- интерьер: обновление и интерактив ---------- */
+function interiorInteract() {
+  let best = null, bd = 1e9;
+  for (const it of SC.items) {
+    if (it.cond && !it.cond()) continue; const ix = it.follow ? it.follow.x : it.x, iy = it.follow ? it.follow.y : it.y;
+    const d = dist(P.x, P.y, ix, iy); if (d < it.r && d < bd) { bd = d; best = { label: typeof it.label === 'function' ? it.label() : it.label, fn: it.fn }; }
+  }
+  return best;
+}
+function SCnpcDied(n) {
+  if (n.role === 'cashier') { crime(2); G.drops.push({ x: n.x, y: n.y + 20, amt: rint(120, 600), inside: true, t: 0 }); toast('Кассир убит. Деньги выпали!'); }
+  else if (n.role === 'guard') { S.guardActive = false; crime(1); }
+}
+function updateInterior(dt, mv) {
+  const spd = 215 * (mv.m > 0 ? 1 : 0); P.vx = mv.x * spd; P.vy = mv.y * spd; P.x += P.vx * dt; P.y += P.vy * dt; collideInterior(P, 16);
+  P.moving = mv.m > 0.1; if (P.moving) { P.idleT = 0; if (P.shotT <= 0) P.face = P.vx >= 0 ? 1 : -1; } else P.idleT += dt;
+  for (const n of SC.npcs) {
+    if (!n.alive) { n.dieT = (n.dieT || 0) + dt; continue; } n.bubT -= dt; n.shotT -= dt;
+    if (n.role === 'cat') { n.timer -= dt; if (n.timer < 0) { n.timer = rnd(1, 3); const a = rnd(0, 6.28), s = Math.random() < 0.3 ? 0 : n.spd; n.vx = Math.cos(a) * s; n.vy = Math.sin(a) * s; } n.x += n.vx * dt; n.y += n.vy * dt; if (collideInterior(n, 12)) n.timer = 0; if (n.vx) n.face = n.vx > 0 ? 1 : -1; }
+    if (n.chase) { const dx = P.x - n.x, dy = P.y - n.y, d = Math.hypot(dx, dy) + .01; if (d > 36) { n.x += dx / d * 190 * dt; n.y += dy / d * 190 * dt; collideInterior(n, 14); } else hurtPlayer(12 * dt + .01); n.face = dx > 0 ? 1 : -1; }
+  }
+}
+function drawInterior() {
+  const z = Math.min(VW * 0.97 / SC.w, VH * 0.8 / SC.h, 1.7); G.zoom = z;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#140822'; ctx.fillRect(0, 0, VW, VH);
+  const ox = (VW - SC.w * z) / 2, oy = (VH - SC.h * z) / 2 + 12;
+  ctx.setTransform(DPR * z, 0, 0, DPR * z, ox * DPR, oy * DPR);
+  const W = SC.w, H = SC.h;
+  ctx.fillStyle = SC.floor; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 2; for (let x = 0; x < W; x += 60) { ctx.beginPath(); ctx.moveTo(x, SC.top); ctx.lineTo(x, H); ctx.stroke(); } for (let y = SC.top; y < H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.fillStyle = SC.wall; ctx.fillRect(0, 0, W, SC.top); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, SC.top - 6, W, 6);
+  ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 12; ctx.strokeRect(0, 0, W, H);
+  // выход
+  if (SC.exit) { ctx.fillStyle = '#5d3a1a'; ctx.fillRect(W / 2 - 42, H - 12, 84, 16); ctx.fillStyle = '#fff'; ctx.font = '700 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('ВЫХОД', W / 2, H - 16); }
+  for (const d of SC.deco) {
+    if (d.logo) { if (IMG.sber && IMG.sber.width) ctx.drawImage(IMG.sber, d.x, d.y - 40, d.w, d.w * 150 / 420); continue; }
+    ctx.fillStyle = d.col || '#555'; roundRect(d.x, d.y, d.w, d.h, 6); ctx.fill(); ctx.fillStyle = d.door ? '#fff' : '#000'; ctx.font = (d.box ? 22 : 13) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.label || '', d.x + d.w / 2, d.y + d.h / 2); ctx.textBaseline = 'alphabetic';
+  }
+  for (const s of SC.solids) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(s.x + 5, s.y + 6, s.w, s.h); ctx.fillStyle = s.col; roundRect(s.x, s.y, s.w, s.h, 6); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 2; ctx.stroke(); if (s.emo) { ctx.font = Math.min(34, s.h * .55) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.emo, s.x + s.w / 2, s.y + s.h / 2); ctx.textBaseline = 'alphabetic'; } ctx.fillStyle = '#fff'; ctx.font = '600 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(s.label || '', s.x + s.w / 2, s.y + s.h - 4); }
+  // персонажи
+  const list = SC.npcs.map(n => ({ y: n.y, f: () => drawPed(n.guardTag ? Object.assign(n, { guard: true }) : n) })); list.push({ y: P.y, f: () => drawHero(P.x, P.y, P.face) }); list.sort((a, b) => a.y - b.y); list.forEach(o => o.f());
+  for (const d of G.drops) { if (!d.inside) continue; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💵', d.x, d.y); }
+  ctx.strokeStyle = '#ffe45e'; ctx.lineWidth = 3; for (const b of G.bullets) { ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.025, b.y - b.vy * 0.025); ctx.stroke(); }
+  drawFx();
+  for (const it of SC.items) { if (it.cond && !it.cond()) continue; const ix = it.follow ? it.follow.x : it.x, iy = it.follow ? it.follow.y : it.y; if (dist(P.x, P.y, ix, iy) < it.r) { ctx.fillStyle = 'rgba(255,228,94,.9)'; ctx.beginPath(); ctx.arc(ix, iy - 8, 6 + Math.sin(T * 8) * 1.5, 0, 7); ctx.fill(); } }
+}
+
+/* ---------- старт ---------- */
+function applyLoaded(d) {
+  S = Object.assign(newState(), d.S); S.weapons = Object.assign({ fist: true }, S.weapons); G.lastOut = d.out;
+}
+function startGame(cont) {
+  const d = cont ? loadGame() : null; S = newState(); G.lastOut = null;
+  if (d) applyLoaded(d);
+  initCars(); G.peds = []; G.drops = []; G.bullets = []; G.fx = []; G.types = null; SC = null; S.hp = Math.max(S.hp, 30); S.guardActive = false;
+  $('title').classList.add('hidden'); $('hud').classList.remove('hidden'); $('btns').classList.remove('hidden'); G.running = true;
+  if (d && d.pos) { P.x = d.pos.x; P.y = d.pos.y; } else { const h = SPECIAL.home; P.x = h.front.x; P.y = h.front.y; }
+  G.cam.x = P.x; G.cam.y = P.y;
+  if (!d || !S.seenIntro) { S.seenIntro = true; enterInterior(SPECIAL.home); toast('Подойди к бабушке и нажми E ✋', 4); }
+  if (S.q === 'run_home' || S.q === 'open_box') { /* состояние сохранено */ }
+  UI.hud(); saveGame();
+}
+(async function boot() {
+  // логотип на заставке
+  await loadAssets(p => { $('loadfill').style.width = Math.round(p * 100) + '%'; });
+  $('loadtxt').textContent = 'Готово'; const lc = $('tlogo').getContext('2d');
+  const tl = () => { if ($('title').classList.contains('hidden')) return; lc.clearRect(0, 0, 220, 170); const im = IMG.idle[Math.floor(performance.now() / 100) % IMG.idle.length]; if (im && im.width) { const s = Math.min(220 / im.width, 170 / im.height); lc.drawImage(im, (220 - im.width * s) / 2, 170 - im.height * s, im.width * s, im.height * s); } requestAnimationFrame(tl); }; tl();
+  const has = !!loadGame();
+  $('bPlay').textContent = has ? '▶ Продолжить' : '▶ Играть'; $('bPlay').classList.remove('hidden'); if (has) $('bNew').classList.remove('hidden');
+  $('bPlay').onclick = () => { startGame(has); };
+  $('bNew').onclick = () => { localStorage.removeItem('gta2_v1'); startGame(false); };
+  window.__gta = { S: () => S, P, G, startGame, enterInterior, SPECIAL, BUILDINGS, setQuest, get SC() { return SC; }, doAction, getInteract, interview, takeBox, auntCutscene, update };
+})();
