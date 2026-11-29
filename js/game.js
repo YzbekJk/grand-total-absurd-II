@@ -230,7 +230,7 @@ function carHitPeds(c, isPlayer) {
     if (!p.alive || p.kind === 'pigeon') continue; if (Math.abs(p.x - c.x) > 80 || Math.abs(p.y - c.y) > 80) continue;
     // в системе координат машины
     const dx = p.x - c.x, dy = p.y - c.y, ca = Math.cos(-c.ang), sa = Math.sin(-c.ang), lx = dx * ca - dy * sa, ly = dx * sa + dy * ca;
-    if (Math.abs(lx) < c.sp.len / 2 + 8 && Math.abs(ly) < c.sp.wid / 2 + 8) { hurtNpc(p, Math.abs(c.speed) * 0.25, isPlayer ? 'p' : 'c', Math.cos(c.ang), Math.sin(c.ang)); if (isPlayer) sfx.hit(); }
+    if (Math.abs(lx) < c.sp.len / 2 + 8 && Math.abs(ly) < c.sp.wid / 2 + 8) { hurtNpc(p, Math.abs(c.speed) * 0.25, isPlayer ? 'pc' : 'c', Math.cos(c.ang), Math.sin(c.ang)); if (isPlayer) sfx.hit(); }
   }
 }
 function explodeCar(c) {
@@ -292,12 +292,13 @@ function hurtNpc(p, dmg, by, dx, dy) {
   if (p.kind === 'cat' || p.kind === 'pigeon') p.flee = 4;
   if (p.hp <= 0) {
     p.alive = false; p.dieT = 0; p.vx = p.vy = 0;
-    if (by === 'p') { if (p.cop) crime(1); else if (p.guard) crime(0.5); else if (p.kind === 'man' || p.kind === 'woman' || p.kind === 'grandma') crime(0.8); }
-    if (p.cash) G.drops.push({ x: p.x + rnd(-8, 8), y: p.y + 4, amt: p.cash, t: 0 });
-    if ((p.kind === 'man' || p.kind === 'woman') && Math.random() < 0.18) G.drops.push({ x: p.x + 14, y: p.y + 6, key: true, t: 0 });
-    if (p.cop) G.drops.push({ x: p.x, y: p.y + 8, amt: rint(60, 200), t: 0 });
+    const byP = by === 'p' || by === 'pc';
+    if (byP) { if (p.cop) crime(1); else if (p.guard) crime(0.5); else if (p.kind === 'man' || p.kind === 'woman' || p.kind === 'grandma') crime(0.8); }
+    const gold = p.cop ? rint(60, 200) : p.cash, hasKey = (p.kind === 'man' || p.kind === 'woman') && Math.random() < 0.18;
+    if (by === 'pc') { if (gold) { S.cash += gold; toast('+' + gold + ' ₽'); sfx.coin(); } if (hasKey) { S.keys++; toast('Ключи! (' + S.keys + ')'); } UI.hud(); }
+    else { if (gold) G.drops.push({ x: p.x + rnd(-8, 8), y: p.y + 4, amt: gold, t: 0 }); if (hasKey) G.drops.push({ x: p.x + 14, y: p.y + 6, key: true, t: 0 }); }
     if (p.onDie) p.onDie(p);
-  } else if (by === 'p' && !p.cop && !p.guard && p.kind !== 'cat' && p.kind !== 'pigeon') { if (Math.random() < 0.5) crime(0.3); }
+  } else if ((by === 'p' || by === 'pc') && !p.cop && !p.guard && p.kind !== 'cat' && p.kind !== 'pigeon') { if (Math.random() < 0.5) crime(0.3); }
 }
 function hurtPlayer(d) {
   if (P.hitT > 0 && d < 20) return;
@@ -308,27 +309,27 @@ function crime(n) { S.wanted = Math.min(5, S.wanted + n); G.lastCrime = T; if (S
 
 /* ---------- полиция и охрана ---------- */
 function spawnCops() {
-  const want = Math.ceil(S.wanted); const have = G.peds.filter(p => p.cop && p.alive).length; if (have >= want * 1 + 1) return;
+  const st = Math.floor(S.wanted + 0.001); if (st < 1) return; const cap = [0, 1, 2, 3, 5, 7][st]; const have = G.peds.filter(p => p.cop && p.alive).length; if (have >= cap || T - (G.copT || -99) < 4 || T - (G.lastCrime || 0) > 30) return; G.copT = T;
   for (let i = 0; i < 8; i++) {
-    const a = rnd(0, 6.28), d = rnd(500, 750), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
+    const a = rnd(0, 6.28), d = rnd(650, 900), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
     if (x < ISL.x0 + 60 || x > ISL.x1 - 60 || y < ISL.y0 + 60 || y > ISL.y1 - 60 || inBuilding(x, y, 30)) continue;
-    const c = mkPed('cop', x, y); c.cop = true; c.spd = 215; c.fireT = rnd(0.5, 1.5); G.peds.push(c); return;
+    const c = mkPed('cop', x, y); c.cop = true; c.spd = 175; c.fireT = rnd(0.5, 1.5); G.peds.push(c); return;
   }
 }
 function updHostile(p, dt) {
   if (!p.alive) return;
   const dx = P.x - p.x, dy = P.y - p.y, d = Math.hypot(dx, dy) + 0.01;
   if (p.guard && S.guardActive === false) { p.guard = false; p.timer = 0; return; }
-  const spd = p.cop ? 215 : 205;
+  const spd = p.cop ? 175 : 205;
   if (d > 40) { p.vx = dx / d * spd; p.vy = dy / d * spd; } else { p.vx = p.vy = 0; }
   p.face = dx > 0 ? 1 : -1;
   if (p.cop) {
     p.fireT -= dt;
     if (d < 420 && d > 90 && p.fireT <= 0) { p.fireT = rnd(0.9, 1.5); const a = Math.atan2(dy, dx) + rnd(-0.12, 0.12); G.bullets.push({ x: p.x, y: p.y - 30, vx: Math.cos(a) * 700, vy: Math.sin(a) * 700, dmg: 7, life: 0.8, own: 'c' }); sfx.shot(); }
-    if (d < 38 && !P.car) { p.arrest = (p.arrest || 0) + dt; if (p.arrest > 1.3) busted(); } else p.arrest = 0;
+    if (d < 38 && !P.car) { p.arrest = (p.arrest || 0) + dt; if (p.arrest > 2) busted(); } else p.arrest = 0;
   }
   if (p.guard) { if (d < 38) hurtPlayer(10 * dt + 0.01); if (d > 1250) { S.guardActive = false; p.far = true; toast('Охранник отстал'); } }
-  const lim = p.cop ? 1400 : 1300;
+  const lim = p.cop ? 1000 : 1300;
   const ox = p.x, oy = p.y; p.x += p.vx * dt; p.y += p.vy * dt; collideWorld(p, 14);
   if (d > lim && p.cop) p.far = true;
 }
@@ -407,7 +408,7 @@ function updDrops(dt) {
   for (let i = G.drops.length - 1; i >= 0; i--) {
     const d = G.drops[i]; d.t += dt; if (!!d.inside !== !!SC) continue;
     const px = P.car ? P.car.x : P.x, py = P.car ? P.car.y : P.y;
-    if (d.t > 0.3 && dist(d.x, d.y, px, py) < 42) {
+    if (d.t > 0.3 && dist(d.x, d.y, px, py) < (P.car ? 85 : 42)) {
       if (d.key) { S.keys++; toast('🔑 Ты нашёл ключи! (' + S.keys + ')'); } else { S.cash += d.amt; toast('+' + d.amt + ' ₽'); }
       sfx.coin(); G.drops.splice(i, 1); UI.hud();
     }
@@ -465,7 +466,8 @@ function update(dt) {
   tryShoot(dt);
   updBullets(dt); updDrops(dt);
   for (let i = G.fx.length - 1; i >= 0; i--) { G.fx[i].t += dt; if (G.fx[i].t > 0.5) G.fx.splice(i, 1); }
-  if (S.wanted > 0 && T - (G.lastCrime || 0) > 22 && !G.peds.some(p => p.cop && p.alive && dist(p.x, p.y, P.x, P.y) < 500)) { S.wanted = Math.max(0, S.wanted - dt / 8); if (S.wanted === 0) { G.peds = G.peds.filter(p => !p.cop); G.alarmed = false; } }
+  if (S.wanted > 0) { const hidden = !!SC || (P.car && !G.peds.some(p => p.cop && p.alive && dist(p.x, p.y, P.x, P.y) < 350)); const seen = G.peds.some(p => p.cop && p.alive && dist(p.x, p.y, P.x, P.y) < 420);
+    if ((hidden && T - (G.lastCrime || 0) > 4) || (!seen && T - (G.lastCrime || 0) > 10)) { S.wanted = Math.max(0, S.wanted - dt / (SC ? 3 : 6)); if (S.wanted === 0) { G.peds = G.peds.filter(p => !p.cop); G.alarmed = false; toast('Розыск снят'); } } }
   UI.tick(dt);
   if (T - G.lastSave > 8) { G.lastSave = T; saveGame(); }
 }

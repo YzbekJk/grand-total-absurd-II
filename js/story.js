@@ -22,7 +22,7 @@ const UI = {
   hud() {
     setT('cash', '💵 ' + S.cash + ' ₽'); setT('acct', '🏦 ' + S.bank + ' ₽');
     $('hpfill').style.width = clamp(S.hp, 0, 100) + '%'; setT('hptxt', Math.max(0, Math.round(S.hp)));
-    const st = Math.ceil(S.wanted - 0.001); setT('stars', st > 0 ? '⭐'.repeat(st) : '');
+    const st = Math.floor(S.wanted + 0.001); setT('stars', st > 0 ? '⭐'.repeat(st) : '');
     setT('weapon', S.cur === 'fist' ? '👊 Кулаки' : GUNS[S.cur].n + ' · ' + S.ammo[S.cur]);
     setT('quest', questText()); setT('clock', clockStr());
     $('bGift').classList.toggle('hidden', !(S.hasGift && !S.giftOpened && S.q === 'return' && !SC));
