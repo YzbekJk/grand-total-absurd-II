@@ -192,16 +192,16 @@ function updTraffic(c, dt) {
   if (c.x < ISL.x0 + 50 || c.x > ISL.x1 - 50 || c.y < ISL.y0 + 50 || c.y > ISL.y1 - 50) { a.dir = (a.dir + 2) % 4; c.x = clamp(c.x, ISL.x0 + 52, ISL.x1 - 52); c.y = clamp(c.y, ISL.y0 + 52, ISL.y1 - 52); }
 }
 function updPlayerCar(c, dt) {
-  const mv = moveVec(); let thr = 0, steer = 0;
-  if (mv.m > 0.15) {
-    const des = Math.atan2(mv.y, mv.x); const diff = angDiff(c.ang, des);
-    if (Math.abs(diff) < 1.75) { thr = mv.m; steer = clamp(diff / 0.5, -1, 1); }
-    else { thr = -0.5; const back = angDiff(c.ang + Math.PI, des); steer = clamp(back / 0.5, -1, 1); if (c.speed > 60) { thr = -1.4; } }
-  }
-  const sp = c.sp, target = thr >= 0 ? thr * sp.max : thr * sp.max * 0.45;
-  const acc = (thr === 0 ? 300 : (Math.sign(target - c.speed) !== Math.sign(c.speed) && Math.abs(c.speed) > 5 ? sp.acc * 1.6 : sp.acc));
-  c.speed += clamp(target - c.speed, -acc * dt, acc * dt);
-  c.ang += steer * sp.turn * dt * clamp(Math.abs(c.speed) / 140, 0, 1);
+  // управление относительно машины: вверх/W — газ, вниз/S — тормоз и задний ход, влево-вправо — руль, Shift — ручник
+  const mv = moveVec(); const dz = v => Math.abs(v) < 0.18 ? 0 : v;
+  const thr = clamp(-dz(mv.y) * (mv.m > 0 ? 1 : 0), -1, 1), steer = clamp(dz(mv.x) * 1.25, -1, 1), brake = !!(keys.ShiftLeft || keys.ShiftRight);
+  const sp = c.sp;
+  if (brake) c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 900 * dt);
+  else if (thr > 0) { const acc = c.speed < -5 ? sp.acc * 2.2 : sp.acc; c.speed += clamp(thr * sp.max - c.speed, -acc * dt, acc * dt); }
+  else if (thr < 0) { const acc = c.speed > 5 ? sp.acc * 2.4 : sp.acc * 0.8; c.speed += clamp(thr * sp.max * 0.45 - c.speed, -acc * dt, acc * dt); }
+  else c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 260 * dt);
+  const grip = clamp(c.speed / 140, -1, 1), fast = 1 - 0.4 * clamp(Math.abs(c.speed) / sp.max, 0, 1);   // на скорости руль чуть тупее
+  c.ang += steer * sp.turn * dt * grip * fast * (brake && Math.abs(c.speed) > 100 ? 1.5 : 1);
   c.x += Math.cos(c.ang) * c.speed * dt; c.y += Math.sin(c.ang) * c.speed * dt;
 }
 function carCollide(c, isPlayer) {
