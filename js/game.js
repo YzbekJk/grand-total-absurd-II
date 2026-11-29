@@ -311,7 +311,8 @@ function crime(n) { S.wanted = Math.min(5, S.wanted + n); G.lastCrime = T; if (S
 function spawnCops() {
   const st = Math.floor(S.wanted + 0.001); if (st < 1) return; const cap = [0, 1, 2, 3, 5, 7][st]; const have = G.peds.filter(p => p.cop && p.alive).length; if (have >= cap || T - (G.copT || -99) < 4 || T - (G.lastCrime || 0) > 30) return; G.copT = T;
   for (let i = 0; i < 8; i++) {
-    const a = rnd(0, 6.28), d = rnd(650, 900), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
+    if (G.copAng === undefined || T - (G.lastCrime || 0) > 30 || !G.peds.some(q => q.cop && q.alive)) G.copAng = rnd(0, 6.28);   // полиция приезжает с одной стороны
+    const a = G.copAng + rnd(-0.5, 0.5), d = rnd(650, 900), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
     if (x < ISL.x0 + 60 || x > ISL.x1 - 60 || y < ISL.y0 + 60 || y > ISL.y1 - 60 || inBuilding(x, y, 30)) continue;
     const c = mkPed('cop', x, y); c.cop = true; c.spd = 175; c.fireT = rnd(0.5, 1.5); G.peds.push(c); return;
   }
@@ -321,7 +322,14 @@ function updHostile(p, dt) {
   const dx = P.x - p.x, dy = P.y - p.y, d = Math.hypot(dx, dy) + 0.01;
   if (p.guard && S.guardActive === false) { p.guard = false; p.timer = 0; return; }
   const spd = p.cop ? 175 : 205;
-  if (d > 40) { p.vx = dx / d * spd; p.vy = dy / d * spd; } else { p.vx = p.vy = 0; }
+  let mx = dx / d, my = dy / d;
+  if (p.cop) {
+    if (d < 230 && d > 60) { mx *= 0.25; my *= 0.25; }                                            // держат дистанцию и стреляют
+    for (const q of G.peds) if (q !== p && q.cop && q.alive) { const ex = p.x - q.x, ey = p.y - q.y, ed = Math.hypot(ex, ey) + 0.01; if (ed < 90) { mx += ex / ed * (90 - ed) / 60; my += ey / ed * (90 - ey * 0 - ed) / 60; } }   // не слипаются
+    if (p.stuck > 0.4) { const t = p.side || (p.side = Math.random() < 0.5 ? 1 : -1); const nx = -my * t, ny = mx * t; mx = nx; my = ny; }   // обходят здания
+    const ml = Math.hypot(mx, my) || 1; if (ml > 1) { mx /= ml; my /= ml; }
+  }
+  if (d > 40) { p.vx = mx * spd; p.vy = my * spd; } else { p.vx = p.vy = 0; }
   p.face = dx > 0 ? 1 : -1;
   if (p.cop) {
     p.fireT -= dt;
@@ -331,6 +339,7 @@ function updHostile(p, dt) {
   if (p.guard) { if (d < 38) hurtPlayer(10 * dt + 0.01); if (d > 1250) { S.guardActive = false; p.far = true; toast('Охранник отстал'); } }
   const lim = p.cop ? 1000 : 1300;
   const ox = p.x, oy = p.y; p.x += p.vx * dt; p.y += p.vy * dt; collideWorld(p, 14);
+  if (p.cop) { if (Math.hypot(p.x - ox, p.y - oy) < Math.hypot(p.vx, p.vy) * dt * 0.4 && d > 80) p.stuck = (p.stuck || 0) + dt; else { p.stuck = Math.max(0, (p.stuck || 0) - dt * 2); if (p.stuck === 0) p.side = 0; } }
   if (d > lim && p.cop) p.far = true;
 }
 function busted() {
@@ -440,7 +449,7 @@ function getInteract() {
   let best = null, bd = 1e9;
   const consider = (d, o) => { if (d < bd) { bd = d; best = o; } };
   for (const b of BUILDINGS) {
-    const d = dist(P.x, P.y, b.front.x, b.front.y); if (d < 70) consider(d - 20, doorInteract(b));
+    const d = Math.min(dist(P.x, P.y, b.front.x, b.front.y), dist(P.x, P.y, b.door.x + b.door.w / 2, b.door.y + b.door.h / 2) - 10); if (d < 70) consider(d - 20, doorInteract(b));
   }
   const car = nearestCar(P.x, P.y, 64); if (car) consider(dist(P.x, P.y, car.x, car.y) - 30, { label: 'Сесть в ' + car.name, fn: () => enterCar(car) });
   for (const bn of BENCHES) { if (!bn.granny) continue; const d = dist(P.x, P.y, bn.x, bn.y); if (d < 90) consider(d - 20, { label: 'Бабушка', fn: () => { say([{ w: 'grandma', t: pick(GRANNY_LINES) }]); } }); }
