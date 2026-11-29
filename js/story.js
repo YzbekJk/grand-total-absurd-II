@@ -6,6 +6,7 @@ const PORTRAIT = { hero: 'assets/hero_idle/000.webp', grandma: 'assets/grandma.p
   type1: 'assets/type1.png', type2: 'assets/type2.png', gift: 'assets/gift.png', aunt: 'assets/aunt/000.webp', guard: 'assets/man.png', voice: null, narrator: null };
 const WHO = { hero: 'Ты', grandma: 'Бабушка', man: 'Прохожий', woman: 'Менеджер ПВЗ', cat: 'Кот', type1: 'Тип', type2: 'Тип 2', aunt: 'Тётка', guard: 'Охранник', voice: 'Голос в трубке', narrator: '' };
 let dlg = null, bigCb = null;
+function setT(id, v) { const e = $(id); if (e._v !== v) { e._v = v; e.textContent = v; } }
 const UI = {
   anyOpen() { return dlg !== null || !$('title').classList.contains('hidden') || ['phone', 'shop', 'mapwrap', 'menu', 'cut', 'big', 'wheel'].some(i => !$(i).classList.contains('hidden')); },
   dlgOpen() { return dlg !== null; },
@@ -19,18 +20,18 @@ const UI = {
   big(t, p, ok) { $('bigT').textContent = t; $('bigP').textContent = p; bigCb = ok || null; $('big').classList.remove('hidden'); },
   closeTop() { for (const i of ['wheel', 'phone', 'shop', 'mapwrap', 'menu']) if (!$(i).classList.contains('hidden')) { $(i).classList.add('hidden'); return; } },
   hud() {
-    $('cash').textContent = '💵 ' + S.cash + ' ₽'; $('acct').textContent = '🏦 ' + S.bank + ' ₽';
-    $('hpfill').style.width = clamp(S.hp, 0, 100) + '%'; $('hptxt').textContent = Math.max(0, Math.round(S.hp));
-    const st = Math.ceil(S.wanted - 0.001); $('stars').textContent = st > 0 ? '⭐'.repeat(st) : '';
-    $('weapon').textContent = S.cur === 'fist' ? '👊 Кулаки' : GUNS[S.cur].n + ' · ' + S.ammo[S.cur];
-    $('quest').textContent = questText(); $('clock').textContent = clockStr();
+    setT('cash', '💵 ' + S.cash + ' ₽'); setT('acct', '🏦 ' + S.bank + ' ₽');
+    $('hpfill').style.width = clamp(S.hp, 0, 100) + '%'; setT('hptxt', Math.max(0, Math.round(S.hp)));
+    const st = Math.ceil(S.wanted - 0.001); setT('stars', st > 0 ? '⭐'.repeat(st) : '');
+    setT('weapon', S.cur === 'fist' ? '👊 Кулаки' : GUNS[S.cur].n + ' · ' + S.ammo[S.cur]);
+    setT('quest', questText()); setT('clock', clockStr());
     $('bGift').classList.toggle('hidden', !(S.hasGift && !S.giftOpened && S.q === 'return' && !SC));
   },
   tick() { this.hud(); },
   hudTick() {
     const it = getInteract(); const b = $('bAct');
-    if (it) { b.textContent = it.label.length > 24 ? it.label.slice(0, 22) + '…' : it.label; b.classList.remove('off'); b.style.fontSize = it.label.length > 12 ? '12px' : '15px'; } else { b.textContent = 'E'; b.classList.add('off'); b.style.fontSize = '15px'; }
-    $('street').textContent = SC ? SC.title : (P.car ? '🚗 ' : '') + streetAt(P.x, P.y).name;
+    if (it) { setT('bAct', it.label.length > 24 ? it.label.slice(0, 22) + '…' : it.label); b.classList.remove('off'); b.style.fontSize = it.label.length > 12 ? '12px' : '15px'; } else { setT('bAct', 'E'); b.classList.add('off'); b.style.fontSize = '15px'; }
+    setT('street', SC ? SC.title : (P.car ? '🚗 ' : '') + streetAt(P.x, P.y).name);
   },
   openWheel() { buildWheel(); $('wheel').classList.remove('hidden'); },
   openMap() { $('mapwrap').classList.remove('hidden'); drawMap(); },
@@ -113,15 +114,15 @@ function drawMap() {
   VX.forEach(x => { c.fillStyle = '#fff'; c.fillRect(X(x - VWID / 2), Y(ISL.y0), VWID * sc, (ISL.y1 - ISL.y0) * sc); });
   for (const b of BUILDINGS) { c.fillStyle = KIND[b.kind].roof; c.fillRect(X(b.x), Y(b.y), b.w * sc, b.h * sc); }
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  const ic = { bank: '🏦', gun: '🔫', pvz: '📦', police: '👮', pharm: '💊', cafe: '🌯' };
-  for (const b of BUILDINGS) if (ic[b.kind]) { c.font = Math.max(14, 30 * sc) + 'px sans-serif'; c.fillText(ic[b.kind], X(b.x + b.w / 2), Y(b.y + b.h / 2)); }
+  const ic = { bank: 'bank', gun: 'gun', pvz: 'box', police: 'cop', pharm: 'pill', cafe: 'burger' };
+  for (const b of BUILDINGS) if (ic[b.kind]) { drawIcon(c, ic[b.kind], X(b.x + b.w / 2), Y(b.y + b.h / 2), Math.max(16, 40 * sc)); }
   c.font = '800 ' + Math.max(11, 30 * sc) + 'px system-ui'; c.lineWidth = 4; c.strokeStyle = '#000'; c.fillStyle = '#fff';
   STREETS.forEach(s => { if (s.h) { c.strokeText(s.name, X(ISL.x0 + 330), Y(s.pos)); c.fillText(s.name, X(ISL.x0 + 330), Y(s.pos)); c.strokeText(s.name, X(ISL.x1 - 330), Y(s.pos)); c.fillText(s.name, X(ISL.x1 - 330), Y(s.pos)); }
     else { c.save(); c.translate(X(s.pos), Y(ISL.y0 + 260)); c.rotate(-Math.PI / 2); c.strokeText(s.name, 0, 0); c.fillText(s.name, 0, 0); c.restore(); c.save(); c.translate(X(s.pos), Y(ISL.y1 - 260)); c.rotate(-Math.PI / 2); c.strokeText(s.name, 0, 0); c.fillText(s.name, 0, 0); c.restore(); } });
   c.font = '800 ' + Math.max(16, 44 * sc) + 'px system-ui'; c.fillStyle = '#ffe45e'; c.strokeText('СЛИВОГРАД · Фиджи', X(3450), Y(ISL.y0 - 5)); c.fillText('СЛИВОГРАД · Фиджи', X(3450), Y(ISL.y0 - 5));
-  const home = SPECIAL.home; c.font = Math.max(16, 34 * sc) + 'px sans-serif'; c.fillText('🏠', X(home.x + home.w / 2), Y(home.y + home.h / 2));
-  const q = questTarget(); if (q) { c.font = Math.max(20, 44 * sc) + 'px sans-serif'; c.fillText('❗', X(q.x), Y(q.y)); }
-  if (S.waypoint) { c.font = Math.max(22, 46 * sc) + 'px sans-serif'; c.fillText('📍', X(S.waypoint.x), Y(S.waypoint.y)); }
+  const home = SPECIAL.home; drawIcon(c, 'house', X(home.x + home.w / 2), Y(home.y + home.h / 2), Math.max(18, 46 * sc));
+  const q = questTarget(); if (q) { drawIcon(c, 'exclaim', X(q.x), Y(q.y), Math.max(22, 56 * sc)); }
+  if (S.waypoint) { drawIcon(c, 'pin', X(S.waypoint.x), Y(S.waypoint.y) - 10, Math.max(24, 58 * sc)); }
   const pp = SC ? (G.lastOut || { x: SPECIAL.home.front.x, y: SPECIAL.home.front.y }) : P;
   c.fillStyle = '#ff2d55'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(X(pp.x), Y(pp.y), 9, 0, 7); c.stroke(); c.fill();
   c.fillStyle = '#fff'; c.font = '700 13px system-ui'; c.fillText('Ты', X(pp.x), Y(pp.y) - 18);
@@ -263,8 +264,8 @@ function makeInterior(b, floor) {
 function exitItem(sc, label) { sc.exit = { x: sc.w / 2, y: sc.h - 4 }; addItem(sc, sc.w / 2, sc.h - 34, 70, label || 'Выйти', () => leaveInterior()); sc.spawn = { x: sc.w / 2, y: sc.h - 60 }; }
 function makeHome(b) {
   const sc = mkRoom(b, { w: 620, h: 440, floor: '#8a6a45', wall: '#cdbf9b', title: '🏠 Хрущёвка · Марсика, 1, кв. 7', kind: 'home' });
-  solid(sc, 24, 56, 120, 150, '#7a4b8f', 'Кровать', '🛏'); solid(sc, 330, 52, 120, 40, '#2b2b34', 'Телек', '📺'); solid(sc, 530, 56, 62, 76, '#dfe8ee', 'Холодильник', '🧊');
-  solid(sc, 230, 250, 150, 70, '#a8794a', 'Стол', '🍽'); solid(sc, 190, 60, 120, 34, '#8a5a2d', 'Лавочка', '');
+  solid(sc, 24, 56, 120, 150, '#7a4b8f', 'Кровать', 'bed'); solid(sc, 330, 52, 120, 40, '#2b2b34', 'Телек', 'tv'); solid(sc, 530, 56, 62, 76, '#dfe8ee', 'Холодильник', 'fridge');
+  solid(sc, 230, 250, 150, 70, '#a8794a', 'Стол', 'table'); solid(sc, 190, 60, 120, 34, '#8a5a2d', 'Лавочка', '');
   solid(sc, 500, 330, 90, 60, '#6b4a2a', 'Ковёр с оленями', '');
   sc.solids[sc.solids.length - 1].block = false; sc.solids.pop();   // ковёр — не преграда
   sc.deco.push({ x: 480, y: 330, w: 110, h: 70, col: '#9b2d2d', label: 'Ковёр' });
@@ -290,8 +291,8 @@ function grannyTalk() {
 }
 function makeHouse(b, kind) {
   const sc = mkRoom(b, { w: 640, h: 440, floor: ['#a88660', '#8c9aa0', '#9a7a8a'][b.id % 3], wall: '#d9c9a8', title: b.name, kind });
-  solid(sc, 24, 54, 120, 160, ['#4a6fa5', '#a54a6f', '#6fa54a'][b.id % 3], 'Кровать', '🛏'); solid(sc, 330, 52, 100, 40, '#2b2b34', 'ТВ', '📺'); solid(sc, 560, 56, 56, 80, '#dfe8ee', 'Холодильник', '🧊');
-  solid(sc, 200, 56, 90, 36, '#8a5a2d', 'Шкаф', ''); solid(sc, 320, 190, 170, 60, '#7a4b3a', 'Диван', '🛋'); solid(sc, 340, 310, 120, 60, '#a8794a', 'Стол', '🍽'); solid(sc, 540, 330, 64, 80, '#6b4a2a', 'Комод', '');
+  solid(sc, 24, 54, 120, 160, ['#4a6fa5', '#a54a6f', '#6fa54a'][b.id % 3], 'Кровать', 'bed'); solid(sc, 330, 52, 100, 40, '#2b2b34', 'ТВ', 'tv'); solid(sc, 560, 56, 56, 80, '#dfe8ee', 'Холодильник', 'fridge');
+  solid(sc, 200, 56, 90, 36, '#8a5a2d', 'Шкаф', ''); solid(sc, 320, 190, 170, 60, '#7a4b3a', 'Диван', 'sofa'); solid(sc, 340, 310, 120, 60, '#a8794a', 'Стол', 'table'); solid(sc, 540, 330, 64, 80, '#6b4a2a', 'Комод', '');
   addItem(sc, 245, 100, 60, 'Обыскать шкаф', () => lootAt(b.id + ':a', true)); addItem(sc, 588, 150, 60, 'Холодильник', () => lootAt(b.id + ':b', false)); addItem(sc, 572, 322, 60, 'Обыскать комод', () => lootAt(b.id + ':c', true)); addItem(sc, 84, 220, 60, 'Под матрасом', () => lootAt(b.id + ':d', true));
   if (b.id % 3 === 0) { const c = mkPed('cat', 480, 340); c.role = 'cat'; sc.npcs.push(c); }
   exitItem(sc); return sc;
@@ -322,11 +323,11 @@ function makeShop(b) {
   solid(sc, 20, 60, 90, 260, '#2a2a2a', k === 'gun' ? 'Витрина' : 'Стеллаж', ''); solid(sc, 530, 60, 90, 260, '#2a2a2a', k === 'pvz' ? 'Ячейки' : 'Стеллаж', '');
   const cashier = { kind: k === 'pvz' ? 'woman' : (b.id % 2 ? 'man' : 'woman'), x: 320, y: 120, alive: true, hp: 45, face: 1, static: true, role: 'cashier', vx: 0, vy: 0, bubT: 0, shotT: 0 }; sc.npcs.push(cashier);
   addItem(sc, 320, 190, 80, () => k === 'pvz' && S.q === 'job' ? 'Поговорить с менеджером' : cashier.alive ? (k === 'bank' ? 'Банк: касса' : k === 'police' ? 'Дежурный' : 'Купить / Ограбить') : 'Забрать из кассы', () => shopUse(b, sc, cashier));
-  if (k === 'bank') { solid(sc, 540, 330, 60, 60, '#1f9d55', 'Банкомат', '🏧'); addItem(sc, 520, 360, 60, 'Банкомат: положить на счёт', () => bankModal(b, sc, cashier)); }
+  if (k === 'bank') { solid(sc, 540, 330, 60, 60, '#1f9d55', 'Банкомат', 'atm'); addItem(sc, 520, 360, 60, 'Банкомат: положить на счёт', () => bankModal(b, sc, cashier)); }
   if (k === 'pvz') {
     const guard = { kind: 'man', x: 500, y: 320, alive: true, hp: 90, face: -1, static: true, role: 'guard', vx: 0, vy: 0, bubT: 0, shotT: 0, guardTag: true }; sc.npcs.push(guard); sc.guard = guard; guard.onDie = () => { S.guardActive = false; };
-    for (let i = 0; i < 3; i++) { sc.deco.push({ x: 40, y: 80 + i * 80, w: 50, h: 36, col: '#c99a5b', label: '📦', box: true }); addItem(sc, 110, 98 + i * 80, 52, 'Взять коробку 📦', () => takeBox(sc, guard), () => S.q === 'steal' && !S.hasBox); }
-    sc.deco.push({ x: 250, y: 60, w: 140, h: 40, col: '#c58cff', label: 'ДИКИЕ СЛИВЫ 🟣', sign: true });
+    for (let i = 0; i < 3; i++) { sc.deco.push({ x: 40, y: 80 + i * 80, w: 50, h: 36, col: '#c99a5b', label: '', icon: 'box', box: true }); addItem(sc, 110, 98 + i * 80, 52, 'Взять коробку 📦', () => takeBox(sc, guard), () => S.q === 'steal' && !S.hasBox); }
+    sc.deco.push({ x: 250, y: 60, w: 140, h: 40, col: '#c58cff', label: 'ДИКИЕ СЛИВЫ', icon: 'plum', sign: true });
   }
   if (k === 'bank') sc.deco.push({ x: 220, y: 54, w: 200, h: 60, logo: true });
   exitItem(sc); return sc;
@@ -418,12 +419,12 @@ function drawInterior() {
   if (SC.exit) { ctx.fillStyle = '#5d3a1a'; ctx.fillRect(W / 2 - 42, H - 12, 84, 16); ctx.fillStyle = '#fff'; ctx.font = '700 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('ВЫХОД', W / 2, H - 16); }
   for (const d of SC.deco) {
     if (d.logo) { if (IMG.sber && IMG.sber.width) ctx.drawImage(IMG.sber, d.x, d.y - 40, d.w, d.w * 150 / 420); continue; }
-    ctx.fillStyle = d.col || '#555'; roundRect(d.x, d.y, d.w, d.h, 6); ctx.fill(); ctx.fillStyle = d.door ? '#fff' : '#000'; ctx.font = (d.box ? 22 : 13) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.label || '', d.x + d.w / 2, d.y + d.h / 2); ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = d.col || '#555'; roundRect(d.x, d.y, d.w, d.h, 6); ctx.fill(); ctx.fillStyle = d.door ? '#fff' : '#000'; ctx.font = (d.box ? 22 : 13) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.label || '', d.x + d.w / 2, d.y + d.h / 2); ctx.textBaseline = 'alphabetic'; if (d.icon) drawIcon(ctx, d.icon, d.sign ? d.x + 14 : d.x + d.w / 2, d.y + d.h / 2, d.box ? 30 : 24);
   }
-  for (const s of SC.solids) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(s.x + 5, s.y + 6, s.w, s.h); ctx.fillStyle = s.col; roundRect(s.x, s.y, s.w, s.h, 6); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 2; ctx.stroke(); if (s.emo) { ctx.font = Math.min(34, s.h * .55) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.emo, s.x + s.w / 2, s.y + s.h / 2); ctx.textBaseline = 'alphabetic'; } ctx.fillStyle = '#fff'; ctx.font = '600 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(s.label || '', s.x + s.w / 2, s.y + s.h - 4); }
+  for (const s of SC.solids) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(s.x + 5, s.y + 6, s.w, s.h); ctx.fillStyle = s.col; roundRect(s.x, s.y, s.w, s.h, 6); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 2; ctx.stroke(); if (s.emo) drawIcon(ctx, s.emo, s.x + s.w / 2, s.y + s.h / 2 - 4, Math.min(40, s.h * .6)); ctx.fillStyle = '#fff'; ctx.font = '600 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(s.label || '', s.x + s.w / 2, s.y + s.h - 4); }
   // персонажи
   const list = SC.npcs.map(n => ({ y: n.y, f: () => drawPed(n.guardTag ? Object.assign(n, { guard: true }) : n) })); list.push({ y: P.y, f: () => drawHero(P.x, P.y, P.face) }); list.sort((a, b) => a.y - b.y); list.forEach(o => o.f());
-  for (const d of G.drops) { if (!d.inside) continue; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💵', d.x, d.y); }
+  for (const d of G.drops) { if (!d.inside) continue; drawIcon(ctx, 'cash', d.x, d.y - 8, 26); }
   ctx.strokeStyle = '#ffe45e'; ctx.lineWidth = 3; for (const b of G.bullets) { ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.025, b.y - b.vy * 0.025); ctx.stroke(); }
   drawFx();
   for (const it of SC.items) { if (it.cond && !it.cond()) continue; const ix = it.follow ? it.follow.x : it.x, iy = it.follow ? it.follow.y : it.y; if (dist(P.x, P.y, ix, iy) < it.r) { ctx.fillStyle = 'rgba(255,228,94,.9)'; ctx.beginPath(); ctx.arc(ix, iy - 8, 6 + Math.sin(T * 8) * 1.5, 0, 7); ctx.fill(); } }
