@@ -61,10 +61,11 @@ const keys = {};
 const IN = { jx: 0, jy: 0, joyId: null, joyBase: null, joyKnob: null, aim: null, aimId: null, mouseDown: false, mouse: { x: VW / 2, y: VH / 2 } };
 addEventListener('keydown', e => {
   if (e.repeat) return; keys[e.code] = true;
-  if (UI.anyOpen()) { if ((e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') && UI.dlgOpen()) UI.dlgNext(); if (e.code === 'Escape') UI.closeTop(); return; }
+  if (UI.anyOpen()) { if ((e.code === 'KeyQ' || e.code === 'Tab') && !$('wheel').classList.contains('hidden')) { UI.closeTop(); e.preventDefault(); return; } if ((e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') && UI.dlgOpen()) UI.dlgNext(); if (e.code === 'Escape') UI.closeTop(); return; }
   if (!G.running) return;
   if (e.code === 'KeyE' || e.code === 'Enter') doAction();
-  if (e.code === 'KeyQ') cycleWeapon();
+  if (e.code === 'KeyQ' || e.code === 'Tab') { UI.openWheel(); e.preventDefault(); }
+  if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) pickWeapon(['fist', 'pistol', 'smg', 'shotgun'][+e.code.slice(5) - 1]);
   if (e.code === 'KeyM') UI.openMap();
   if (e.code === 'KeyP') UI.openPhone();
   if (e.code === 'Escape') UI.openMenu();
@@ -351,6 +352,7 @@ function teleportOutside(x, y) { SC = null; P.x = x; P.y = y; P.car = null; G.bu
 
 /* ---------- оружие и стрельба ---------- */
 function weaponList() { return ['fist', 'pistol', 'smg', 'shotgun'].filter(w => S.weapons[w]); }
+function pickWeapon(w) { if (!S.weapons[w]) { toast('У тебя нет такого оружия'); return false; } S.cur = w; toast(w === 'fist' ? '👊 Кулаки' : GUNS[w].n + ' в руках'); sfx.ok(); UI.hud(); return true; }
 function cycleWeapon() { const l = weaponList(); S.cur = l[(l.indexOf(S.cur) + 1) % l.length]; toast(S.cur === 'fist' ? '👊 Кулаки' : GUNS[S.cur].n); sfx.ok(); UI.hud(); }
 function aimWorld() {
   const sp = IN.aim || (IN.mouseDown || Object.keys(IN).length && IN.mouse ? IN.mouse : null); if (!sp) return null;
@@ -420,6 +422,14 @@ function advanceTime(dtReal) {
 function skipToMorning() { S.day++; S.tmin = 8 * 60; S.hp = 100; UI.hud(); }
 function clockStr() { const m = Math.floor(S.tmin), h = Math.floor(m / 60), mm = m % 60; return 'День ' + S.day + ' · ' + String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); }
 
+function robPed(p) {
+  const armed = S.cur !== 'fist'; p.robbed = true;
+  if (!armed && Math.random() < 0.35) { toast('Прохожий вырвался и убежал!'); p.flee = 8; crime(0.2); sfx.hit(); return; }
+  const amt = Math.max(5, Math.round((p.cash || rint(10, 50)) * (armed ? 1.6 : 0.7))); S.cash += amt; p.cash = 0; p.flee = 10;
+  p.bubble = armed ? 'Только не стреляй!' : 'Ай! На, бери!'; p.bubT = 2.5; crime(armed ? 0.6 : 0.3); sfx.coin();
+  if (Math.random() < 0.12) { S.keys++; toast('💵 +' + amt + ' ₽ и 🔑 ключи!'); } else toast('💵 +' + amt + ' ₽ с прохожего'); UI.hud();
+}
+
 /* ---------- действие (кнопка E) ---------- */
 function getInteract() {
   if (UI.anyOpen()) return null;
@@ -436,6 +446,7 @@ function getInteract() {
   for (const p of G.peds) {
     if (!p.alive || p.kind === 'pigeon') continue; const d = dist(P.x, P.y, p.x, p.y);
     if (p.kind === 'cat' && d < 70) consider(d - 15, { label: 'Погладить кота', fn: () => { toast('Мяу! 🐱'); p.bubble = 'Мяу'; p.bubT = 1.5; } });
+    if ((p.kind === 'man' || p.kind === 'woman') && !p.robbed && !p.special && !p.cop && !p.guard && d < 75) consider(d - 22, { label: S.cur === 'fist' ? 'Отобрать наличку 💵' : 'Ограбить прохожего 🔫', fn: () => robPed(p) });
     if (p.special && d < 110) consider(d - 30, { label: p.special.label, fn: p.special.fn });
   }
   if (S.hasGift && !S.giftOpened && S.q === 'return') consider(500, { label: 'Открыть подарок', fn: openGift });

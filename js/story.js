@@ -7,7 +7,7 @@ const PORTRAIT = { hero: 'assets/hero_idle/000.webp', grandma: 'assets/grandma.p
 const WHO = { hero: 'Ты', grandma: 'Бабушка', man: 'Прохожий', woman: 'Менеджер ПВЗ', cat: 'Кот', type1: 'Тип', type2: 'Тип 2', aunt: 'Тётка', guard: 'Охранник', voice: 'Голос в трубке', narrator: '' };
 let dlg = null, bigCb = null;
 const UI = {
-  anyOpen() { return dlg !== null || !$('title').classList.contains('hidden') || ['phone', 'shop', 'mapwrap', 'menu', 'cut', 'big'].some(i => !$(i).classList.contains('hidden')); },
+  anyOpen() { return dlg !== null || !$('title').classList.contains('hidden') || ['phone', 'shop', 'mapwrap', 'menu', 'cut', 'big', 'wheel'].some(i => !$(i).classList.contains('hidden')); },
   dlgOpen() { return dlg !== null; },
   say(lines, done) { dlg = { lines, i: 0, done }; this.dlgShow(); },
   dlgShow() {
@@ -17,7 +17,7 @@ const UI = {
   },
   dlgNext() { if (!dlg) return; dlg.i++; if (dlg.i >= dlg.lines.length) { const d = dlg.done; dlg = null; $('dlg').classList.add('hidden'); if (d) d(); } else this.dlgShow(); },
   big(t, p, ok) { $('bigT').textContent = t; $('bigP').textContent = p; bigCb = ok || null; $('big').classList.remove('hidden'); },
-  closeTop() { for (const i of ['phone', 'shop', 'mapwrap', 'menu']) if (!$(i).classList.contains('hidden')) { $(i).classList.add('hidden'); return; } },
+  closeTop() { for (const i of ['wheel', 'phone', 'shop', 'mapwrap', 'menu']) if (!$(i).classList.contains('hidden')) { $(i).classList.add('hidden'); return; } },
   hud() {
     $('cash').textContent = '💵 ' + S.cash + ' ₽'; $('acct').textContent = '🏦 ' + S.bank + ' ₽';
     $('hpfill').style.width = clamp(S.hp, 0, 100) + '%'; $('hptxt').textContent = Math.max(0, Math.round(S.hp));
@@ -25,7 +25,6 @@ const UI = {
     $('weapon').textContent = S.cur === 'fist' ? '👊 Кулаки' : GUNS[S.cur].n + ' · ' + S.ammo[S.cur];
     $('quest').textContent = questText(); $('clock').textContent = clockStr();
     $('bGift').classList.toggle('hidden', !(S.hasGift && !S.giftOpened && S.q === 'return' && !SC));
-    $('bWeap').classList.toggle('hidden', weaponList().length < 2);
   },
   tick() { this.hud(); },
   hudTick() {
@@ -33,6 +32,7 @@ const UI = {
     if (it) { b.textContent = it.label.length > 24 ? it.label.slice(0, 22) + '…' : it.label; b.classList.remove('off'); b.style.fontSize = it.label.length > 12 ? '12px' : '15px'; } else { b.textContent = 'E'; b.classList.add('off'); b.style.fontSize = '15px'; }
     $('street').textContent = SC ? SC.title : (P.car ? '🚗 ' : '') + streetAt(P.x, P.y).name;
   },
+  openWheel() { buildWheel(); $('wheel').classList.remove('hidden'); },
   openMap() { $('mapwrap').classList.remove('hidden'); drawMap(); },
   openPhone() { phoneOpen(); },
   openMenu() { $('mInfo').textContent = clockStr() + '  ·  наличные ' + S.cash + ' ₽ · на счёте ' + S.bank + ' ₽'; $('mSound').textContent = '🔊 Звук: ' + (S.sound ? 'вкл' : 'выкл'); $('menu').classList.remove('hidden'); },
@@ -54,13 +54,46 @@ $('bigOk').onclick = () => { $('big').classList.add('hidden'); const c = bigCb; 
 $('dlg').addEventListener('pointerdown', e => { e.stopPropagation(); UI.dlgNext(); });
 $('shopClose').onclick = () => $('shop').classList.add('hidden');
 $('bAct').onclick = () => doAction();
-$('bWeap').onclick = cycleWeapon; $('bMap').onclick = () => UI.openMap(); $('bPhone').onclick = () => phoneOpen(); $('bMenu').onclick = () => UI.openMenu(); $('bGift').onclick = () => openGift();
+$('bWeap').onclick = () => UI.openWheel(); $('bMap').onclick = () => UI.openMap(); $('bPhone').onclick = () => phoneOpen(); $('bMenu').onclick = () => UI.openMenu(); $('bGift').onclick = () => openGift();
 $('mapClose').onclick = () => $('mapwrap').classList.add('hidden');
 $('mapClear').onclick = () => { S.waypoint = null; drawMap(); };
 $('mResume').onclick = () => $('menu').classList.add('hidden');
 $('mWait').onclick = () => { S.tmin += 60; if (S.tmin >= 1440) { S.tmin -= 1440; S.day++; } $('menu').classList.add('hidden'); toast('⏩ Прошёл час'); UI.hud(); };
 $('mSound').onclick = () => { S.sound = !S.sound; UI.openMenu(); };
 $('mNew').onclick = () => { if (confirm('Начать новую игру? Прогресс сотрётся.')) { localStorage.removeItem('gta2_v1'); location.reload(); } };
+
+/* ---------- круг оружия / инвентарь ---------- */
+function buildWheel() {
+  const ring = $('wring'); ring.querySelectorAll('.wslot').forEach(n => n.remove());
+  const slots = [
+    { id: 'fist', e: '👊', n: 'Кулаки', has: true },
+    { id: 'pistol', e: '🔫', n: 'Пистолет' }, { id: 'smg', e: '🔫', n: 'Автомат' }, { id: 'shotgun', e: '🔫', n: 'Дробовик' },
+    { id: 'keys', e: '🔑', n: 'Ключи', info: 'x' + S.keys, has: S.keys > 0 },
+    { id: 'gift', e: '🎁', n: 'Подарок', has: S.hasGift && !S.giftOpened },
+    { id: 'phone', e: '📱', n: 'Телефон', has: true },
+    { id: 'food', e: '🍔', n: 'Поесть', has: true },
+  ];
+  const info = (t, s) => { $('wname').textContent = t; $('wsub').textContent = s || ''; };
+  info(S.cur === 'fist' ? 'Кулаки' : GUNS[S.cur].n.replace('🔫 ', ''), 'Выбери оружие');
+  slots.forEach((sl, i) => {
+    const a = -Math.PI / 2 + i * Math.PI * 2 / slots.length, b = document.createElement('button');
+    b.className = 'wslot' + (S.cur === sl.id ? ' sel' : '') + (GUNS[sl.id] && !S.weapons[sl.id] || (!GUNS[sl.id] && sl.id !== 'fist' && !sl.has && sl.id !== 'food') ? ' lock' : '');
+    b.style.left = (50 + Math.cos(a) * 39) + '%'; b.style.top = (50 + Math.sin(a) * 39) + '%';
+    const sub = GUNS[sl.id] ? (S.weapons[sl.id] ? S.ammo[sl.id] : '🔒') : (sl.info || '');
+    b.innerHTML = sl.e + (sub !== '' ? '<small>' + sub + '</small>' : '');
+    b.onclick = () => {
+      if (GUNS[sl.id] || sl.id === 'fist') { if (pickWeapon(sl.id)) $('wheel').classList.add('hidden'); else info(sl.n, 'нет — купи в оружейном'); return; }
+      if (sl.id === 'phone') { $('wheel').classList.add('hidden'); phoneOpen(); return; }
+      if (sl.id === 'gift') { if (sl.has && S.q === 'return' && !SC) { $('wheel').classList.add('hidden'); openGift(); } else info('Подарок', sl.has ? 'открой на улице' : 'нет подарка'); return; }
+      if (sl.id === 'keys') { info('Ключи: ' + S.keys, 'открывают подъезды (не все)'); return; }
+      if (sl.id === 'food') { if (S.hp >= 100) info('Не голоден', 'HP полное'); else if (S.cash >= 40) { S.cash -= 40; S.hp = Math.min(100, S.hp + 25); toast('🍔 Перекусил +25 HP (−40 ₽)'); UI.hud(); $('wheel').classList.add('hidden'); } else info('Нет денег', 'нужно 40 ₽'); }
+    };
+    b.onmouseenter = () => info(sl.n, GUNS[sl.id] ? (S.weapons[sl.id] ? 'патроны: ' + S.ammo[sl.id] : 'нет') : sl.info || '');
+    ring.appendChild(b);
+  });
+}
+$('wheel').addEventListener('pointerdown', e => { if (e.target === $('wheel')) $('wheel').classList.add('hidden'); });
+$('wcenter').onclick = () => $('wheel').classList.add('hidden');
 
 /* ---------- сохранение ---------- */
 function saveGame() { try { localStorage.setItem('gta2_v1', JSON.stringify({ S, out: G.lastOut || null, pos: SC ? null : { x: P.x, y: P.y } })); } catch (e) { } }
@@ -310,13 +343,13 @@ function shopUse(b, sc, cashier) {
   const robRow = () => ({ t: '🔫 Ограбить кассу', s: S.cur === 'fist' ? 'нужно оружие в руках' : S.robbed[b.id] === S.day ? 'касса пуста' : 'будет розыск!', btns: [{ t: 'Ограбить', cls: 'rob', fn: () => robShop(b, sc, cashier) }] });
   if (k === 'police') { UI.shop({ title: '👮 Полиция', build: () => ({ info: 'Розыск: ' + (S.wanted > 0 ? '⭐'.repeat(Math.ceil(S.wanted)) : 'нет') + '   Наличные: ' + S.cash + ' ₽', rows: [{ t: 'Заплатить штраф', s: '400 ₽ — снять розыск', btns: [{ t: 'Заплатить', dis: S.wanted <= 0 || S.cash < 400, fn: () => { S.cash -= 400; S.wanted = 0; G.peds = G.peds.filter(p => !p.cop); toast('Розыск снят'); } }] }] }) }); return; }
   if (k === 'gun') { UI.shop({ title: '🔫 Оружейный «БАХ»', build: () => ({ info: 'Наличные: ' + S.cash + ' ₽', rows: [
-    ...Object.keys(GUNS).map(g => ({ t: GUNS[g].n + (S.weapons[g] ? ' ✔' : ''), s: S.weapons[g] ? 'патронов: ' + S.ammo[g] + ' · +' + GUNS[g].pack + ' за ' + GUNS[g].packPrice + ' ₽' : GUNS[g].price + ' ₽ (+' + GUNS[g].ammo + ' патр.)', btns: [S.weapons[g] ? { t: '+патроны', dis: S.cash < GUNS[g].packPrice, fn: () => { S.cash -= GUNS[g].packPrice; S.ammo[g] += GUNS[g].pack; sfx.ok(); } } : { t: 'Купить', dis: S.cash < GUNS[g].price, fn: () => { S.cash -= GUNS[g].price; S.weapons[g] = true; S.ammo[g] += GUNS[g].ammo; S.cur = g; toast('Куплено: ' + GUNS[g].n); sfx.ok(); } }] })), robRow()] }) }); return; }
+    ...Object.keys(GUNS).map(g => ({ t: GUNS[g].n + (S.weapons[g] ? ' ✔' : ''), s: S.weapons[g] ? 'патронов: ' + S.ammo[g] + ' · +' + GUNS[g].pack + ' за ' + GUNS[g].packPrice + ' ₽' : GUNS[g].price + ' ₽ (+' + GUNS[g].ammo + ' патр.)', btns: [S.weapons[g] ? { t: '+патроны', dis: S.cash < GUNS[g].packPrice, fn: () => { S.cash -= GUNS[g].packPrice; S.ammo[g] += GUNS[g].pack; sfx.ok(); } } : { t: 'Купить', dis: S.cash < GUNS[g].price, fn: () => { S.cash -= GUNS[g].price; S.weapons[g] = true; S.ammo[g] += GUNS[g].ammo; toast('Куплено: ' + GUNS[g].n + '. Выбери в круге (кнопка 🔫)'); sfx.ok(); } }] })), robRow()] }) }); return; }
   if (k === 'pvz') { UI.shop({ title: '📦 ПВЗ «Дикие сливы»', build: () => ({ info: 'Здесь выдают заказы. Для тебя — ничего нет.', rows: [robRow()] }) }); return; }
   const items = SHOP_ITEMS[k];
   UI.shop({ title: (k === 'shop' ? '🛒 Продукты' : k === 'cafe' ? '🌯 Шаурма у Ашота' : '💊 Аптека'), build: () => ({ info: 'Наличные: ' + S.cash + ' ₽   HP: ' + Math.round(S.hp), rows: [...items.map(it => ({ t: it.n, s: '+' + it.heal + ' HP', btns: [{ t: it.p + ' ₽', dis: S.cash < it.p || S.hp >= 100, fn: () => { S.cash -= it.p; S.hp = Math.min(100, S.hp + it.heal); sfx.ok(); } }] })), robRow()] }) });
 }
 function robShop(b, sc, cashier) {
-  if (S.cur === 'fist') { toast('Нужно оружие в руках! (кнопка 🔫)'); return; }
+  if (S.cur === 'fist') { toast('Сначала выбери оружие в круге 🔫'); setTimeout(() => UI.openWheel(), 700); return; }
   if (S.robbed[b.id] === S.day) { toast('Касса уже пуста'); return; }
   const rg = { bank: [900, 4200], gun: [500, 1800], pvz: [200, 700], shop: [150, 800], cafe: [100, 500], pharm: [150, 600] }[b.kind] || [100, 300];
   const amt = rint(rg[0], rg[1]); S.robbed[b.id] = S.day; S.cash += amt; crime(b.kind === 'bank' ? 3 : 2); sfx.alarm(); sfx.coin();
