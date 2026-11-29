@@ -124,7 +124,7 @@ function pushOutRect(o, rx, ry, rw, rh, rad) {
 }
 function collideWorld(o, rad) {
   let hit = false;
-  o.x = clamp(o.x, ISL.x0 + 30, ISL.x1 - 30); o.y = clamp(o.y, ISL.y0 + 30, ISL.y1 - 30);
+  const cx0 = o.x, cy0 = o.y; o.x = clamp(o.x, ISL.x0 + 30, ISL.x1 - 30); o.y = clamp(o.y, ISL.y0 + 30, ISL.y1 - 30); if (o.x !== cx0 || o.y !== cy0) hit = true;
   for (const b of BUILDINGS) {
     if (o.x < b.x - 80 || o.x > b.x + b.w + 80 || o.y < b.y - 80 || o.y > b.y + b.h + 80) continue;
     if (pushOutRect(o, b.x, b.y, b.w, b.h, rad)) hit = true;

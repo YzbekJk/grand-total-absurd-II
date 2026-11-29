@@ -356,10 +356,12 @@ function robShop(b, sc, cashier) {
   const amt = rint(rg[0], rg[1]); S.robbed[b.id] = S.day; S.cash += amt; crime(b.kind === 'bank' ? 3 : 2); sfx.alarm(); sfx.coin();
   $('shop').classList.add('hidden'); toast('💰 ОГРАБЛЕНИЕ! +' + amt + ' ₽ — беги, пока не приехала полиция!'); cashier.bubble = 'Не стреляй!'; cashier.bubT = 3; UI.hud();
 }
+function isWanted() { return S.wanted >= 0.999; }
 function bankModal(b, sc, cashier) {
   if (!cashier.alive) return toast('Кассир не в состоянии...');
+  if (S.robbed[b.id] === S.day) return toast('Банк закрыт: только что было ограбление. Приходи завтра.');
   UI.shop({ title: 'СБЕБРАБАНК', logo: 'assets/sbebrabank.svg', build: () => ({ info: '💵 Наличные: ' + S.cash + ' ₽     🏦 На счёте: ' + S.bank + ' ₽\nСмерть сжигает наличные, но не счёт!', rows: [
-    { t: 'Положить на счёт', btns: [100, 1000].map(v => ({ t: '+' + v, dis: S.cash < v, fn: () => { S.cash -= v; S.bank += v; sfx.coin(); } })).concat([{ t: 'Всё', dis: S.cash <= 0, fn: () => { S.bank += S.cash; S.cash = 0; sfx.coin(); } }]) },
+    { t: 'Положить на счёт', s: isWanted() ? 'Ты в розыске — вклады не принимают. Оторвись от полиции!' : '', btns: [100, 1000].map(v => ({ t: '+' + v, dis: S.cash < v || isWanted(), fn: () => { S.cash -= v; S.bank += v; sfx.coin(); } })).concat([{ t: 'Всё', dis: S.cash <= 0 || isWanted(), fn: () => { S.bank += S.cash; S.cash = 0; sfx.coin(); } }]) },
     { t: 'Снять со счёта', btns: [100, 1000].map(v => ({ t: '−' + v, dis: S.bank < v, fn: () => { S.bank -= v; S.cash += v; sfx.coin(); } })).concat([{ t: 'Всё', dis: S.bank <= 0, fn: () => { S.cash += S.bank; S.bank = 0; sfx.coin(); } }]) },
     { t: '🔫 Ограбить банк', s: S.cur === 'fist' ? 'нужно оружие в руках' : S.robbed[b.id] === S.day ? 'сегодня уже ограблен' : 'до 4200 ₽ и 3 звезды розыска', btns: [{ t: 'Ограбить', cls: 'rob', fn: () => robShop(b, sc, cashier) }] }] }) });
 }
