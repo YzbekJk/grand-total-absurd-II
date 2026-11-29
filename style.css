@@ -96,3 +96,45 @@ button{font:inherit;color:#fff;cursor:pointer}
 .ic{display:inline-block;width:1.15em;height:1.15em;background-size:contain;background-repeat:no-repeat;background-position:center;image-rendering:pixelated;vertical-align:-.2em;margin:0 .08em}
 .wslot .ic{width:1.5em;height:1.5em}
 .rb .ic{width:1.3em;height:1.3em}
+
+/* приложения телефона */
+#phCard{width:min(96vw,460px)}
+#phGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}
+.appb{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:4px}
+.appb .appi{width:64px;height:64px;border-radius:16px;border:3px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 #0007}
+.appb .appi i{width:44px;height:44px;margin:0;vertical-align:0}
+#phBar{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+#phBar .big{margin:0;padding:6px 12px;font-size:14px}
+#phTitle{font-size:17px;color:#ffe45e;text-align:left;flex:1}
+#phBody{text-align:left}
+.tabs{display:flex;gap:6px;margin:6px 0}
+.tabs button{flex:1;padding:8px 4px;border-radius:10px;border:2px solid #fff;background:#4a2478;font-weight:700;font-size:14px}
+.tabs button.on{background:#1f9d55}
+.ibox{display:flex;align-items:center;gap:10px;background:#4a2478;border-radius:12px;padding:8px 10px;margin:6px 0}
+.ibox button{padding:7px 12px;border-radius:10px;border:2px solid #fff;background:#1f9d55;font-weight:700}
+.ibox button:disabled{opacity:.4}
+.ibox button.alt{background:#5a3d8f}
+.ibox .grow{flex:1}
+.ibox small{display:block;opacity:.75}
+.itm{width:42px;height:42px;border-radius:10px;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;flex:none;text-shadow:0 1px 2px #000}
+.itm.sel{outline:3px solid #ffe45e}
+.pdbal{display:flex;justify-content:space-between;font-weight:800;font-size:16px;margin-bottom:4px}
+.pdres{text-align:center;font-size:20px;font-weight:800;min-height:56px;margin:8px 0}
+#tkWrap{position:relative;width:100%;max-height:62vh;aspect-ratio:9/14;margin:0 auto;border-radius:14px;overflow:hidden;background:#000;touch-action:none}
+#tkWrap canvas{width:100%;height:100%;display:block}
+.tkside{position:absolute;right:8px;bottom:70px;display:flex;flex-direction:column;gap:12px;align-items:center;text-shadow:0 1px 3px #000;font-weight:700;font-size:13px}
+.tkside button{background:#0006;border:0;border-radius:50%;width:46px;height:46px;display:flex;align-items:center;justify-content:center}
+.tkside button i{width:28px;height:28px;margin:0}
+.tkcap{position:absolute;left:10px;right:70px;bottom:10px;text-shadow:0 1px 3px #000,0 0 6px #000;font-size:14px;line-height:1.25}
+.tkcap b{display:block;font-size:15px}
+.camv{position:relative;width:100%;aspect-ratio:3/4;max-height:56vh;margin:0 auto;border-radius:14px;overflow:hidden;background:#111}
+.camv canvas,.camv img{width:100%;height:100%;object-fit:cover;display:block}
+#camFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
+#camFlash.on{opacity:1;transition:none}
+.shut{width:70px;height:70px;border-radius:50%;border:5px solid #fff;background:#e63b5a;margin:0}
+.gal{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.gal img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;border:2px solid #fff}
+#slBtn{display:block;margin:6px auto;width:150px;height:150px;border-radius:50%;border:5px solid #fff;background:#7b2fbf;box-shadow:0 5px 0 #0007}
+#slBtn:active{transform:scale(.94)}
+#slBtn i{width:104px;height:104px;margin:0;vertical-align:0}
+.slbig{text-align:center;font-size:26px;font-weight:800;color:#ffe45e}

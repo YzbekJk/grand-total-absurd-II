@@ -57,12 +57,16 @@
 
 <!-- PHONE -->
 <div id="phone" class="modal hidden">
-  <div class="mcard">
-    <h2>📱 Телефон</h2>
-    <div id="phDisp">&nbsp;</div>
-    <div id="phNotes"></div>
-    <div id="phPad"></div>
-    <div class="row"><button id="phCall" class="big">📞 Позвонить</button><button id="phClose" class="big alt">Закрыть</button></div>
+  <div class="mcard" id="phCard">
+    <div id="phHome"><h2>Телефон</h2><div id="phGrid"></div><button id="phClose0" class="big alt">Закрыть</button></div>
+    <div id="phApp" class="hidden"><div id="phBar"><button id="phBack" class="big alt">◀ Назад</button><b id="phTitle"></b></div><div id="phBody"></div></div>
+    <div id="phDial" class="hidden">
+      <h2>📱 Звонилка</h2>
+      <div id="phDisp">&nbsp;</div>
+      <div id="phNotes"></div>
+      <div id="phPad"></div>
+      <div class="row"><button id="phCall" class="big">📞 Позвонить</button><button id="phClose" class="big alt">Назад</button></div>
+    </div>
   </div>
 </div>
 
@@ -122,5 +126,6 @@
 <script src="js/icons.js"></script>
 <script src="js/game.js"></script>
 <script src="js/story.js"></script>
+<script src="js/phone.js"></script>
 </body>
 </html>
