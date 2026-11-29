@@ -7,7 +7,7 @@ addEventListener('resize', resize); resize();
 
 /* ---------- состояние (сохраняется) ---------- */
 function newState() {
-  return { cash: 150, bank: 0, hp: 100, weapons: { fist: true }, ammo: { pistol: 0, smg: 0, shotgun: 0 }, cur: 'fist', keys: 0,
+  return { cash: 150, bank: 0, hp: 100, weapons: { fist: true, pistol: true }, ammo: { pistol: 12, smg: 0, shotgun: 0 }, cur: 'fist', keys: 0,
     day: 1, tmin: 8 * 60, wanted: 0, q: 'start', meetDay: 0, hasBox: false, hasGift: false, giftOpened: false, noteSeen: false,
     unlocked: {}, looted: {}, robbed: {}, waypoint: null, sound: true, seenIntro: false, flatSeed: 1 };
 }
