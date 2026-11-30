@@ -138,3 +138,5 @@ button{font:inherit;color:#fff;cursor:pointer}
 #slBtn:active{transform:scale(.94)}
 #slBtn i{width:104px;height:104px;margin:0;vertical-align:0}
 .slbig{text-align:center;font-size:26px;font-weight:800;color:#ffe45e}
+
+#vig{position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,20,.38) 130%)}

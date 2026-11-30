@@ -517,40 +517,8 @@ function drawWorld() {
   const z = G.zoom, w = VW / z, h = VH / z, cx = G.cam.x, cy = G.cam.y, L = cx - w / 2, Tt = cy - h / 2, Rr = cx + w / 2, B = cy + h / 2;
   let sx = 0, sy = 0; if (P.shake > 0) { sx = rnd(-4, 4); sy = rnd(-4, 4); }
   ctx.setTransform(DPR * z, 0, 0, DPR * z, (VW / 2 - cx * z + sx) * DPR, (VH / 2 - cy * z + sy) * DPR);
-  // вода
-  ctx.fillStyle = '#2a79b8'; ctx.fillRect(L - 50, Tt - 50, w + 100, h + 100);
-  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 3; ctx.beginPath();
-  for (let y = Math.floor(Tt / 90) * 90; y < B; y += 90) for (let x = Math.floor(L / 140) * 140; x < Rr; x += 140) { const o = Math.sin(T * 0.8 + x * 0.01 + y * 0.02) * 10; ctx.moveTo(x + o, y); ctx.quadraticCurveTo(x + 20 + o, y - 8, x + 40 + o, y); }
-  ctx.stroke();
-  // песок и суша
-  ctx.fillStyle = '#ecdca0'; ctx.fillRect(ISL.x0 - 40, ISL.y0 - 40, ISL.x1 - ISL.x0 + 80, ISL.y1 - ISL.y0 + 80);
-  ctx.fillStyle = '#e5cf8a'; ctx.fillRect(ISL.x0, ISL.y0, ISL.x1 - ISL.x0, ISL.y1 - ISL.y0);
-  ctx.fillStyle = '#6aa84f'; ctx.fillRect(ISL.x0 + 90, ISL.y0 + 90, ISL.x1 - ISL.x0 - 180, ISL.y1 - ISL.y0 - 180);
-  // кварталы (дворы)
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) {
-    const x0 = VX[c] + VWID / 2, x1 = VX[c + 1] - VWID / 2, y0 = HY[r] + HWID[r] / 2, y1 = HY[r + 1] - HWID[r + 1] / 2;
-    if (x1 < L || x0 > Rr || y1 < Tt || y0 > B) continue;
-    ctx.fillStyle = (r + c) % 2 ? '#7fae63' : '#86b56a'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-    ctx.fillStyle = 'rgba(0,0,0,.05)'; ctx.fillRect(x0 + (x1 - x0) / 2 - 18, y0, 36, y1 - y0); ctx.fillRect(x0, y0 + (y1 - y0) / 2 - 18, x1 - x0, 36);
-  }
-  // тротуары + дороги
-  const SW = 34;
-  HY.forEach((y, k) => { const hw = HWID[k]; ctx.fillStyle = '#c9c3b0'; ctx.fillRect(ISL.x0, y - hw / 2 - SW, ISL.x1 - ISL.x0, hw + SW * 2); });
-  VX.forEach(x => { ctx.fillStyle = '#c9c3b0'; ctx.fillRect(x - VWID / 2 - SW, ISL.y0, VWID + SW * 2, ISL.y1 - ISL.y0); });
-  HY.forEach((y, k) => { ctx.fillStyle = k === 2 ? '#2e2e38' : '#3b3b46'; ctx.fillRect(ISL.x0, y - HWID[k] / 2, ISL.x1 - ISL.x0, HWID[k]); });
-  VX.forEach(x => { ctx.fillStyle = '#3b3b46'; ctx.fillRect(x - VWID / 2, ISL.y0, VWID, ISL.y1 - ISL.y0); });
-  // разметка
-  ctx.strokeStyle = '#e8d34a'; ctx.lineWidth = 4; ctx.setLineDash([36, 28]);
-  ctx.beginPath(); HY.forEach((y, k) => { if (y > Tt - 10 && y < B + 10) { ctx.moveTo(Math.max(L, ISL.x0), y); ctx.lineTo(Math.min(Rr, ISL.x1), y); } });
-  VX.forEach(x => { if (x > L - 10 && x < Rr + 10) { ctx.moveTo(x, Math.max(Tt, ISL.y0)); ctx.lineTo(x, Math.min(B, ISL.y1)); } }); ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.setLineDash([16, 14]); ctx.beginPath();
-  VX.forEach(vx => HY.forEach((hy, k) => { // зебры
-    const hw = HWID[k] / 2; if (Math.abs(vx - cx) > w || Math.abs(hy - cy) > h) return;
-    for (let i = -3; i <= 3; i++) { ctx.moveTo(vx + i * 22, hy - hw - 30); ctx.lineTo(vx + i * 22, hy - hw - 4); ctx.moveTo(vx + i * 22, hy + hw + 4); ctx.lineTo(vx + i * 22, hy + hw + 30); }
-  })); ctx.stroke(); ctx.setLineDash([]);
-  // деревья (стволы), скамейки
-  for (const b of BENCHES) { if (b.x < L - 60 || b.x > Rr + 60 || b.y < Tt - 60 || b.y > B + 60) continue; ctx.fillStyle = '#6b4a2a'; ctx.fillRect(b.x - 24, b.y - 8, 48, 16); ctx.fillStyle = '#8a6238'; ctx.fillRect(b.x - 24, b.y - 12, 48, 5); }
+  G._tx = (VW / 2 - cx * z + sx) * DPR; G._ty = (VH / 2 - cy * z + sy) * DPR;
+  drawGround(L, Tt, Rr, B);
   // здания
   for (const b of BUILDINGS) { if (b.x + b.w < L - 40 || b.x > Rr + 40 || b.y + b.h < Tt - 40 || b.y > B + 40) continue; drawBuilding(b); }
   // припаркованные + трафик
@@ -565,55 +533,13 @@ function drawWorld() {
   // деньги/ключи на земле
   for (const d of G.drops) { if (d.inside) continue; const bob = Math.sin(T * 6 + d.x) * 3; drawIcon(ctx, d.key ? 'key' : 'cash', d.x, d.y - 10 + bob, 26); }
   // деревья (кроны сверху)
-  for (const t of TREES) { if (t.x < L - 60 || t.x > Rr + 60 || t.y < Tt - 60 || t.y > B + 60) continue; ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(t.x + 4, t.y + 6, t.r, t.r * .7, 0, 0, 7); ctx.fill(); ctx.fillStyle = ['#2f7d32', '#3a8f3d', '#2a6f4a'][t.c]; ctx.beginPath(); ctx.arc(t.x, t.y - t.r * .6, t.r, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(t.x - t.r * .3, t.y - t.r * .9, t.r * .45, 0, 7); ctx.fill(); }
+  for (const t of TREES) { if (t.x < L - 60 || t.x > Rr + 60 || t.y < Tt - 60 || t.y > B + 60) continue; drawTree(t); }
   // пули и эффекты
   ctx.strokeStyle = '#ffe45e'; ctx.lineWidth = 3; for (const b of G.bullets) { ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.025, b.y - b.vy * 0.025); ctx.stroke(); }
   drawFx();
   // метка / цель
   drawMarkers(L, Tt, Rr, B);
-  // ночь
-  const hr = S.tmin / 60; let dark = 0; if (hr >= 21) dark = Math.min(0.5, (hr - 21) / 3 * 0.5); else if (hr < 5) dark = 0.5; else if (hr < 7) dark = 0.5 * (7 - hr) / 2;
-  if (dark > 0) { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(10,10,50,' + dark + ')'; ctx.fillRect(0, 0, VW, VH); }
-}
-function drawBuilding(b) {
-  const k = KIND[b.kind]; const x = b.x, y = b.y, w = b.w, h = b.h;
-  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(x + 10, y + 12, w, h);
-  const wallH = 30;
-  ctx.fillStyle = k.wall; ctx.fillRect(x, y + h - wallH, w, wallH);
-  // окна на фасаде
-  ctx.fillStyle = '#e8f3ff'; for (let wx = x + 14; wx < x + w - 24; wx += 36) ctx.fillRect(wx, y + h - wallH + 8, 18, 14);
-  ctx.fillStyle = k.roof; ctx.fillRect(x, y, w, h - wallH);
-  ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 3; ctx.strokeRect(x, y, w, h);
-  // детали крыши
-  if (b.kind === 'hrush') { ctx.strokeStyle = 'rgba(0,0,0,.14)'; ctx.lineWidth = 2; for (let px = x + 60; px < x + w; px += 60) { ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y + h - wallH); ctx.stroke(); } ctx.fillStyle = '#777'; ctx.fillRect(x + 20, y + 20, 22, 22); ctx.fillRect(x + w - 50, y + 24, 26, 18); ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.arc(x + w - 90, y + 40, 12, 0, 7); ctx.fill(); }
-  else if (b.kind === 'house') { ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 2; for (let py = y + 14; py < y + h - wallH; py += 18) { ctx.beginPath(); ctx.moveTo(x, py); ctx.lineTo(x + w, py); ctx.stroke(); } ctx.fillStyle = '#5d3a2a'; ctx.fillRect(x + w - 60, y + 14, 22, 30); }
-  else { ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(x, y, w, (h - wallH) / 2); }
-  // вывеска
-  const mid = y + (h - wallH) / 2, ic = { shop: 'cart', cafe: 'burger', pharm: 'pill', bank: 'bank', gun: 'gun', police: 'cop', pvz: 'box', hrush: 'house', house: 'house' }[b.kind];
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (b.kind === 'bank' && IMG.sber && IMG.sber.width) { const lw = Math.min(w - 30, 240), lh = lw * 150 / 420; ctx.drawImage(IMG.sber, x + w / 2 - lw / 2, mid - lh / 2, lw, lh); }
-  else if (b.kind === 'hrush' || b.kind === 'house') { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.font = '700 22px system-ui'; ctx.fillText((b.kind === 'hrush' ? 'Хрущёвка' : 'Дом') + ' №' + b.num, x + w / 2, mid - 6); ctx.font = '600 15px system-ui'; ctx.fillText(b.addr, x + w / 2, mid + 18); }
-  else { ctx.fillStyle = '#fff'; ctx.font = '800 24px system-ui'; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 4; const t = b.kind === 'pvz' ? 'ПВЗ «Дикие сливы»' : b.kind === 'gun' ? 'ОРУЖЕЙНЫЙ «БАХ»' : b.kind === 'police' ? 'ПОЛИЦИЯ' : b.kind === 'shop' ? 'ПРОДУКТЫ' : b.kind === 'cafe' ? 'ШАУРМА' : 'АПТЕКА'; ctx.strokeText(t, x + w / 2 + 14, mid - 6); ctx.fillText(t, x + w / 2 + 14, mid - 6); drawIcon(ctx, ic, x + w / 2 - ctx.measureText(t).width / 2 - 2, mid - 6, 30); ctx.font = '600 14px system-ui'; ctx.lineWidth = 3; ctx.strokeText(b.addr, x + w / 2, mid + 20); ctx.fillText(b.addr, x + w / 2, mid + 20); }
-  if (b.kind === 'pvz') { ctx.fillStyle = '#c58cff'; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x + 24 + i * 22, y + 24, 8, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(x + w - 24 - i * 22, y + 24, 8, 0, 7); ctx.fill(); } }
-  // дверь
-  const d = b.door; const opened = S.unlocked[b.id] || b.kind !== 'hrush' || b.isHome;
-  ctx.fillStyle = b.kind === 'hrush' && !opened ? '#555b63' : '#5d3a1a'; ctx.fillRect(d.x, d.y, d.w, d.h); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(d.x, d.y, d.w, d.h);
-  if (b.kind === 'hrush') { ctx.fillStyle = '#fff'; ctx.font = '700 13px system-ui'; ctx.textBaseline = 'middle'; ctx.fillText(b.mission && S.brokenDoor ? 'выбита' : (opened ? 'подъезд' : ''), d.x + d.w / 2, d.y + d.h / 2); if (!opened) drawIcon(ctx, 'lock', d.x + d.w / 2, d.y + d.h / 2, 22); }
-  ctx.fillStyle = '#ffe45e'; ctx.beginPath(); ctx.arc(b.front.x, b.front.y, 5, 0, 7); ctx.fill();
-  ctx.textBaseline = 'alphabetic';
-}
-function drawCar(c) {
-  const sp = c.sp; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.ang);
-  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(-sp.len / 2 + 4, -sp.wid / 2 + 6, sp.len, sp.wid);
-  ctx.fillStyle = c.col; roundRect(-sp.len / 2, -sp.wid / 2, sp.len, sp.wid, 9); ctx.fill();
-  ctx.fillStyle = 'rgba(20,30,50,.75)'; roundRect(-sp.len * 0.12, -sp.wid / 2 + 4, sp.len * 0.36, sp.wid - 8, 5); ctx.fill();
-  ctx.fillStyle = 'rgba(20,30,50,.6)'; roundRect(-sp.len * 0.42, -sp.wid / 2 + 5, sp.len * 0.2, sp.wid - 10, 4); ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.fillRect(-sp.len * 0.2, -sp.wid / 2 + 2, sp.len * 0.1, sp.wid - 4);
-  ctx.fillStyle = '#fff6b0'; ctx.fillRect(sp.len / 2 - 4, -sp.wid / 2 + 3, 4, 8); ctx.fillRect(sp.len / 2 - 4, sp.wid / 2 - 11, 4, 8);
-  ctx.fillStyle = '#c4122f'; ctx.fillRect(-sp.len / 2, -sp.wid / 2 + 3, 3, 8); ctx.fillRect(-sp.len / 2, sp.wid / 2 - 11, 3, 8);
-  if (c.type === 6) { ctx.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 4; i++) ctx.fillRect(-sp.len * 0.3 + i * 18, -sp.wid / 2 + 3, 12, sp.wid - 6); }
-  if (c.hp < 45) { ctx.fillStyle = 'rgba(40,40,40,.6)'; ctx.beginPath(); ctx.arc(sp.len / 3, 0, 12 + Math.sin(T * 9) * 3, 0, 7); ctx.fill(); }
-  ctx.restore();
+  drawLighting(L, Tt, Rr, B);
 }
 function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function heroFrame() {

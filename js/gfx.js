@@ -1,0 +1,239 @@
+/* ===== Графика улицы: текстуры, кэш зданий, освещение, ночь, фонари, фары ===== */
+const GFX = { ready: false, bcache: new Map(), lamps: [], gapsX: [], gapsY: [] };
+
+function initGfx() {
+  if (GFX.ready) return; GFX.ready = true;
+  let sd = 12345; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const mk = (sz, fn) => { const c = document.createElement('canvas'); c.width = c.height = sz; fn(c.getContext('2d'), sz); return ctx.createPattern(c, 'repeat'); };
+  const speck = (x, s, n, cols, mx) => { for (let i = 0; i < n; i++) { x.fillStyle = cols[(rn() * cols.length) | 0]; x.fillRect((rn() * s) | 0, (rn() * s) | 0, 1 + ((rn() * mx) | 0), 1 + ((rn() * mx) | 0)); } };
+  GFX.grass = mk(192, (x, s) => { x.fillStyle = '#7fae63'; x.fillRect(0, 0, s, s); speck(x, s, 700, ['rgba(255,255,255,.07)', 'rgba(0,50,0,.10)', 'rgba(150,200,90,.14)'], 3);
+    x.lineWidth = 1.5; for (let i = 0; i < 120; i++) { const px = rn() * s, py = rn() * s; x.strokeStyle = rn() < .5 ? 'rgba(40,110,40,.28)' : 'rgba(170,220,110,.25)'; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (rn() - .5) * 4, py - 4 - rn() * 4); x.stroke(); } });
+  GFX.sand = mk(160, (x, s) => { x.fillStyle = '#e5cf8a'; x.fillRect(0, 0, s, s); speck(x, s, 500, ['rgba(255,255,255,.18)', 'rgba(150,110,40,.12)', 'rgba(255,240,180,.2)'], 2); });
+  GFX.asph = mk(160, (x, s) => { x.fillStyle = '#3b3b46'; x.fillRect(0, 0, s, s); speck(x, s, 900, ['rgba(255,255,255,.05)', 'rgba(0,0,0,.14)', 'rgba(120,120,140,.08)'], 2); });
+  GFX.walk = mk(64, (x, s) => { x.fillStyle = '#c9c3b0'; x.fillRect(0, 0, s, s); speck(x, s, 60, ['rgba(0,0,0,.05)', 'rgba(255,255,255,.12)'], 2); x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(0, 0, s, 1.5); x.fillRect(0, 0, 1.5, s); });
+  // спрайты свечения
+  const glow = (r, g, b) => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',1)'); gr.addColorStop(0.35, 'rgba(' + r + ',' + g + ',' + b + ',.45)'); gr.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return c; };
+  GFX.glowW = glow(255, 214, 140); GFX.glowC = glow(255, 250, 220); GFX.glowR = glow(255, 60, 40);
+  // фонари вдоль улиц (только визуал)
+  HY.forEach((y, k) => { const hw = HWID[k] / 2; let i = 0; for (let x = ISL.x0 + 160; x < ISL.x1 - 100; x += 380) { if (VX.some(v => Math.abs(v - x) < VWID / 2 + 90)) continue; GFX.lamps.push({ x, y: y + (i++ % 2 ? hw + 14 : -hw - 14) }); } });
+  VX.forEach(x => { let i = 0; for (let y = ISL.y0 + 160; y < ISL.y1 - 100; y += 380) { if (HY.some((h, k) => Math.abs(h - y) < HWID[k] / 2 + 90)) continue; GFX.lamps.push({ x: x + (i++ % 2 ? VWID / 2 + 14 : -VWID / 2 - 14), y }); } });
+  // промежутки между перекрёстками — чтобы краевые линии не шли через перекрёстки
+  const xs = [[ISL.x0, VX[0] - VWID / 2]]; for (let i = 0; i < VX.length - 1; i++) xs.push([VX[i] + VWID / 2, VX[i + 1] - VWID / 2]); xs.push([VX[VX.length - 1] + VWID / 2, ISL.x1]); GFX.gapsX = xs;
+  const ys = [[ISL.y0, HY[0] - HWID[0] / 2]]; for (let i = 0; i < HY.length - 1; i++) ys.push([HY[i] + HWID[i] / 2, HY[i + 1] - HWID[i + 1] / 2]); ys.push([HY[HY.length - 1] + HWID[HY.length - 1] / 2, ISL.y1]); GFX.gapsY = ys;
+}
+
+function lightLevel() {
+  const hr = S.tmin / 60; let dark = 0, warm = 0;
+  if (hr >= 21) dark = Math.min(1, (hr - 21) / 3); else if (hr < 5) dark = 1; else if (hr < 7) dark = (7 - hr) / 2;
+  if (hr >= 17 && hr < 21) warm = Math.sin((hr - 17) / 4 * Math.PI); else if (hr >= 5 && hr < 8) warm = Math.sin((hr - 5) / 3 * Math.PI);
+  return { dark, warm };
+}
+
+/* ---------- земля ---------- */
+function groundStatic(ctx, L, Tt, Rr, B) {   // ctx — параметр: рисуем в кэш-чанк
+  const X0 = ISL.x0, X1 = ISL.x1, Y0 = ISL.y0, Y1 = ISL.y1, w = Rr - L, h = B - Tt;
+  // вода: глубина и мелководье
+  ctx.fillStyle = '#1f6aa8'; ctx.fillRect(L, Tt, w, h);
+  const bands = [[320, '#2677b6'], [220, '#2f88c7'], [140, '#3b9ad6'], [80, '#55b4e2']];
+  for (const [e, col] of bands) { ctx.fillStyle = col; ctx.fillRect(X0 - e, Y0 - e, X1 - X0 + 2 * e, Y1 - Y0 + 2 * e); }
+  ctx.fillStyle = '#d8c58a'; ctx.fillRect(X0 - 44, Y0 - 44, X1 - X0 + 88, Y1 - Y0 + 88);
+  ctx.fillStyle = GFX.sand; ctx.fillRect(X0 - 34, Y0 - 34, X1 - X0 + 68, Y1 - Y0 + 68);
+  ctx.fillStyle = 'rgba(120,90,30,.12)'; ctx.fillRect(X0 - 34, Y0 - 34, X1 - X0 + 68, 14); ctx.fillRect(X0 - 34, Y0 - 34, 14, Y1 - Y0 + 68);
+  ctx.fillStyle = GFX.grass; ctx.fillRect(X0 + 90, Y0 + 90, X1 - X0 - 180, Y1 - Y0 - 180);
+  // кварталы
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) {
+    const x0 = VX[c] + VWID / 2, x1 = VX[c + 1] - VWID / 2, y0 = HY[r] + HWID[r] / 2, y1 = HY[r + 1] - HWID[r + 1] / 2;
+    if (x1 < L || x0 > Rr || y1 < Tt || y0 > B) continue;
+    ctx.fillStyle = GFX.grass; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.fillStyle = (r + c) % 2 ? 'rgba(20,80,40,.10)' : 'rgba(255,255,200,.06)'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.fillStyle = 'rgba(190,170,120,.35)'; ctx.fillRect(x0 + (x1 - x0) / 2 - 14, y0, 28, y1 - y0); ctx.fillRect(x0, y0 + (y1 - y0) / 2 - 14, x1 - x0, 28);
+  }
+  // тротуары, дороги
+  const SW = 34;
+  ctx.fillStyle = GFX.walk;
+  HY.forEach((y, k) => { const hw = HWID[k]; if (y + hw / 2 + SW < Tt || y - hw / 2 - SW > B) return; ctx.fillRect(X0, y - hw / 2 - SW, X1 - X0, hw + SW * 2); });
+  VX.forEach(x => { if (x + VWID / 2 + SW < L || x - VWID / 2 - SW > Rr) return; ctx.fillRect(x - VWID / 2 - SW, Y0, VWID + SW * 2, Y1 - Y0); });
+  ctx.fillStyle = GFX.asph;
+  HY.forEach((y, k) => { const hw = HWID[k]; if (y + hw / 2 < Tt || y - hw / 2 > B) return; ctx.fillRect(X0, y - hw / 2, X1 - X0, hw); if (k === 2) { ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(X0, y - hw / 2, X1 - X0, hw); ctx.fillStyle = GFX.asph; } });
+  VX.forEach(x => { if (x + VWID / 2 < L || x - VWID / 2 > Rr) return; ctx.fillRect(x - VWID / 2, Y0, VWID, Y1 - Y0); });
+  // бордюры (только между перекрёстками)
+  ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 3; ctx.beginPath();
+  HY.forEach((y, k) => { const hw = HWID[k] / 2; if (y + hw + 6 < Tt || y - hw - 6 > B) return; for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.moveTo(a, y - hw); ctx.lineTo(b, y - hw); ctx.moveTo(a, y + hw); ctx.lineTo(b, y + hw); } });
+  VX.forEach(x => { if (x + VWID < L || x - VWID > Rr) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.moveTo(x - VWID / 2, a); ctx.lineTo(x - VWID / 2, b); ctx.moveTo(x + VWID / 2, a); ctx.lineTo(x + VWID / 2, b); } });
+  ctx.stroke();
+  // белые краевые линии и жёлтая разделительная
+  ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 2.5; ctx.beginPath();
+  HY.forEach((y, k) => { const hw = HWID[k] / 2 - 7; if (y + hw + 6 < Tt || y - hw - 6 > B) return; for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.moveTo(a, y - hw); ctx.lineTo(b, y - hw); ctx.moveTo(a, y + hw); ctx.lineTo(b, y + hw); } });
+  VX.forEach(x => { if (x + VWID < L || x - VWID > Rr) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.moveTo(x - VWID / 2 + 7, a); ctx.lineTo(x - VWID / 2 + 7, b); ctx.moveTo(x + VWID / 2 - 7, a); ctx.lineTo(x + VWID / 2 - 7, b); } });
+  ctx.stroke();
+  ctx.strokeStyle = '#e8d34a'; ctx.lineWidth = 4; ctx.setLineDash([36, 28]); ctx.beginPath();
+  HY.forEach(y => { if (y > Tt - 10 && y < B + 10) for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.moveTo(a, y); ctx.lineTo(b, y); } });
+  VX.forEach(x => { if (x > L - 10 && x < Rr + 10) for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.moveTo(x, a); ctx.lineTo(x, b); } });
+  ctx.stroke(); ctx.setLineDash([]);
+  // зебры на всех четырёх сторонах перекрёстка
+  ctx.fillStyle = 'rgba(255,255,255,.82)';
+  VX.forEach(vx => HY.forEach((hy, k) => {
+    const hw = HWID[k] / 2, vw = VWID / 2; if (Math.abs(vx - (L + Rr) / 2) > w || Math.abs(hy - (Tt + B) / 2) > h) return;
+    for (let i = -3; i <= 3; i++) { const sx = vx + i * 22 - 4; ctx.fillRect(sx, hy - hw - 30, 8, 24); ctx.fillRect(sx, hy + hw + 6, 8, 24); }
+    for (let i = -Math.floor((hw - 8) / 22); i <= Math.floor((hw - 8) / 22); i++) { const sy = hy + i * 22 - 4; ctx.fillRect(vx - vw - 30, sy, 24, 8); ctx.fillRect(vx + vw + 6, sy, 24, 8); }
+  }));
+  // скамейки
+  for (const b of BENCHES) { if (b.x < L - 60 || b.x > Rr + 60 || b.y < Tt - 60 || b.y > B + 60) continue; ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(b.x - 22, b.y - 3, 52, 18); ctx.fillStyle = '#5a3d22'; ctx.fillRect(b.x - 24, b.y - 8, 48, 16); ctx.fillStyle = '#9a6d3c'; ctx.fillRect(b.x - 24, b.y - 12, 48, 5); ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(b.x - 24, b.y - 12, 48, 1.5); }
+}
+
+/* ---------- чанки статичной земли (кэш): рисуем один раз, дальше — drawImage ---------- */
+const CH = 512, CHM = 2, CHMAX = 36; GFX.chunks = new Map();
+function getChunk(ix, iy, make) {
+  const key = ix + ',' + iy; let c = GFX.chunks.get(key);
+  if (c) { GFX.chunks.delete(key); GFX.chunks.set(key, c); return c; }
+  if (!make) return null;
+  c = document.createElement('canvas'); c.width = c.height = CH + CHM * 2; const x = c.getContext('2d');
+  x.translate(-(ix * CH - CHM), -(iy * CH - CHM));
+  groundStatic(x, ix * CH - CHM, iy * CH - CHM, ix * CH + CH + CHM, iy * CH + CH + CHM);
+  const cx0 = ix * CH - CHM, cy0 = iy * CH - CHM, cx1 = cx0 + CH + CHM * 2, cy1 = cy0 + CH + CHM * 2;
+  for (const b of BUILDINGS) { if (b.x + b.w + BPAD < cx0 || b.x - BPAD > cx1 || b.y + b.h + BPAD < cy0 || b.y - BPAD > cy1) continue; x.drawImage(bldCanvas(b), b.x - BPAD, b.y - BPAD, b.w + BPAD * 2, b.h + BPAD * 2); }
+  GFX.chunks.set(key, c); if (GFX.chunks.size > CHMAX) GFX.chunks.delete(GFX.chunks.keys().next().value);
+  return c;
+}
+function drawGround(L, Tt, Rr, B) {
+  initGfx();
+  ctx.fillStyle = '#1f6aa8'; ctx.fillRect(L - 4, Tt - 4, Rr - L + 8, B - Tt + 8);
+  const lx0 = ISL.x0 - 360, lx1 = ISL.x1 + 360, ly0 = ISL.y0 - 360, ly1 = ISL.y1 + 360;
+  const ix0 = Math.floor(Math.max(L, lx0) / CH), ix1 = Math.floor(Math.min(Rr, lx1) / CH), iy0 = Math.floor(Math.max(Tt, ly0) / CH), iy1 = Math.floor(Math.min(B, ly1) / CH);
+  for (let iy = iy0; iy <= iy1; iy++) for (let ix = ix0; ix <= ix1; ix++) { const c = getChunk(ix, iy, true); ctx.drawImage(c, ix * CH - CHM, iy * CH - CHM); }
+  // подгружаем соседний чанк заранее (не больше одного за кадр), чтобы не было скачков при езде
+  const ex = (Rr - L) * 0.3, ey = (B - Tt) * 0.3, jx0 = Math.floor(Math.max(L - ex, lx0) / CH), jx1 = Math.floor(Math.min(Rr + ex, lx1) / CH), jy0 = Math.floor(Math.max(Tt - ey, ly0) / CH), jy1 = Math.floor(Math.min(B + ey, ly1) / CH);
+  outer: for (let iy = jy0; iy <= jy1; iy++) for (let ix = jx0; ix <= jx1; ix++) if (!GFX.chunks.has(ix + ',' + iy)) { getChunk(ix, iy, true); break outer; }
+  // волны (только на воде) и пена прибоя
+  const X0 = ISL.x0, X1 = ISL.x1, Y0 = ISL.y0, Y1 = ISL.y1;
+  ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 3; ctx.beginPath();
+  for (let y = Math.floor(Tt / 90) * 90; y < B; y += 90) for (let x = Math.floor(L / 140) * 140; x < Rr; x += 140) { if (x > X0 - 60 && x < X1 + 20 && y > Y0 - 60 && y < Y1 + 20) continue; const o = Math.sin(T * 0.8 + x * 0.01 + y * 0.02) * 10; ctx.moveTo(x + o, y); ctx.quadraticCurveTo(x + 20 + o, y - 8, x + 40 + o, y); }
+  ctx.stroke();
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 7; ctx.setLineDash([70, 34]); ctx.lineDashOffset = -T * 22; const sw = Math.sin(T * 0.9) * 6;
+  ctx.strokeRect(X0 - 52 + sw, Y0 - 52 + sw, X1 - X0 + 104 - 2 * sw, Y1 - Y0 + 104 - 2 * sw); ctx.restore();
+}
+
+/* ---------- здания (статичная часть — в кэш) ---------- */
+const BSC = 1.25, BPAD = 26;
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16); const f = v => Math.max(0, Math.min(255, Math.round(v * k))); return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')'; }
+function winLit(b, i) { return ((b.id * 7 + i * 13) % 5) < 3; }
+function buildCache(b) {
+  const k = KIND[b.kind], w = b.w, h = b.h, wallH = 30;
+  const cv = document.createElement('canvas'); cv.width = Math.ceil((w + BPAD * 2) * BSC); cv.height = Math.ceil((h + BPAD * 2) * BSC); const c = cv.getContext('2d');
+  c.scale(BSC, BSC); c.translate(BPAD, BPAD);
+  // тень (мягкая, из двух слоёв)
+  c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(6, 8, w + 14, h + 16); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(10, 12, w + 4, h + 6);
+  // фасад
+  let g = c.createLinearGradient(0, h - wallH, 0, h); g.addColorStop(0, shade(k.wall, 1.12)); g.addColorStop(1, shade(k.wall, 0.82)); c.fillStyle = g; c.fillRect(0, h - wallH, w, wallH);
+  for (let wx = 14; wx < w - 24; wx += 36) { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(wx - 2, h - wallH + 6, 22, 18); const gg = c.createLinearGradient(0, h - wallH + 8, 0, h - wallH + 22); gg.addColorStop(0, '#cfe8ff'); gg.addColorStop(1, '#7fb0d8'); c.fillStyle = gg; c.fillRect(wx, h - wallH + 8, 18, 14); c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(wx, h - wallH + 8, 18, 2); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(wx + 8.5, h - wallH + 8, 1, 14); }
+  // крыша
+  const rh = h - wallH; g = c.createLinearGradient(0, 0, w, rh); g.addColorStop(0, shade(k.roof, 1.1)); g.addColorStop(1, shade(k.roof, 0.9)); c.fillStyle = g; c.fillRect(0, 0, w, rh);
+  if (b.kind === 'hrush') {
+    c.strokeStyle = 'rgba(0,0,0,.16)'; c.lineWidth = 2; for (let px = 60; px < w; px += 60) { c.beginPath(); c.moveTo(px, 0); c.lineTo(px, rh); c.stroke(); }
+    c.strokeStyle = 'rgba(0,0,0,.10)'; c.lineWidth = 1; for (let py = 20; py < rh; py += 20) { c.beginPath(); c.moveTo(0, py); c.lineTo(w, py); c.stroke(); }
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(24, 24, 24, 24); c.fillStyle = '#8d9096'; c.fillRect(20, 20, 24, 24); c.fillStyle = '#b9bcc2'; c.fillRect(20, 20, 24, 4); c.fillStyle = '#4a4d52'; c.beginPath(); c.arc(32, 32, 7, 0, 7); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(w - 46, 28, 28, 20); c.fillStyle = '#7d7f85'; c.fillRect(w - 50, 24, 28, 18); c.fillStyle = '#a7aab0'; c.fillRect(w - 50, 24, 28, 4);
+    c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.arc(w - 86, 46, 13, 0, 7); c.fill(); c.fillStyle = '#e6e8ea'; c.beginPath(); c.arc(w - 90, 40, 13, 0, 7); c.fill(); c.strokeStyle = '#9aa0a6'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#9aa0a6'; c.beginPath(); c.arc(w - 90, 40, 3, 0, 7); c.fill();
+  } else if (b.kind === 'house') {
+    c.fillStyle = 'rgba(255,255,255,.10)'; c.fillRect(0, 0, w, rh / 2); c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(0, rh / 2, w, rh / 2);
+    c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = 2; for (let py = 14; py < rh; py += 18) { c.beginPath(); c.moveTo(0, py); c.lineTo(w, py); c.stroke(); }
+    c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, rh / 2); c.lineTo(w, rh / 2); c.stroke();
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(w - 56, 18, 22, 30); c.fillStyle = '#6b4636'; c.fillRect(w - 60, 14, 22, 30); c.fillStyle = '#8a604b'; c.fillRect(w - 60, 14, 22, 5); c.fillStyle = '#2a1a12'; c.fillRect(w - 55, 20, 12, 12);
+  } else {
+    c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(0, 0, w, rh / 2);
+    c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(w - 66, 14, 40, 28); c.fillStyle = '#8c9298'; c.fillRect(w - 70, 10, 40, 26); c.fillStyle = '#4c5056'; c.beginPath(); c.arc(w - 50, 23, 9, 0, 7); c.fill(); c.strokeStyle = '#c9ccd0'; c.lineWidth = 2; c.stroke();
+    c.fillStyle = 'rgba(180,220,255,.5)'; c.fillRect(18, 14, 30, 20); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 2; c.strokeRect(18, 14, 30, 20);
+  }
+  // парапет: светлая кромка сверху/слева, тёмная снизу/справа
+  c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(0, 0, w, 4); c.fillRect(0, 0, 4, rh);
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(0, rh - 4, w, 4); c.fillRect(w - 4, 0, 4, rh);
+  c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 3; c.strokeRect(0, 0, w, h);
+  // вывеска
+  const mid = rh / 2, ic = { shop: 'cart', cafe: 'burger', pharm: 'pill', bank: 'bank', gun: 'gun', police: 'cop', pvz: 'box', hrush: 'house', house: 'house' }[b.kind];
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  const hasLogo = b.kind === 'bank' && IMG.sber && IMG.sber.width;
+  if (hasLogo) { const lw = Math.min(w - 30, 240), lh = lw * 150 / 420; c.drawImage(IMG.sber, w / 2 - lw / 2, mid - lh / 2, lw, lh); }
+  else if (b.kind === 'hrush' || b.kind === 'house') { c.fillStyle = 'rgba(0,0,0,.6)'; c.font = '700 22px system-ui'; c.fillText((b.kind === 'hrush' ? 'Хрущёвка' : 'Дом') + ' №' + b.num, w / 2, mid - 6); c.font = '600 15px system-ui'; c.fillText(b.addr, w / 2, mid + 18); }
+  else {
+    c.fillStyle = '#fff'; c.font = '800 24px system-ui'; c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 4; c.lineJoin = 'round';
+    const t = b.kind === 'pvz' ? 'ПВЗ «Дикие сливы»' : b.kind === 'gun' ? 'ОРУЖЕЙНЫЙ «БАХ»' : b.kind === 'police' ? 'ПОЛИЦИЯ' : b.kind === 'shop' ? 'ПРОДУКТЫ' : b.kind === 'cafe' ? 'ШАУРМА' : b.kind === 'bank' ? 'СБЕБРАБАНК' : 'АПТЕКА';
+    c.strokeText(t, w / 2 + 14, mid - 6); c.fillText(t, w / 2 + 14, mid - 6); const tw = c.measureText(t).width;
+    c.font = '600 14px system-ui'; c.lineWidth = 3; c.strokeText(b.addr, w / 2, mid + 20); c.fillText(b.addr, w / 2, mid + 20);
+    // иконка рисуется ниже (пиксельная, без сглаживания)
+    c.imageSmoothingEnabled = false; const im = ICO[ic]; if (im) c.drawImage(im, Math.round(w / 2 - tw / 2 - 2 - 15), Math.round(mid - 6 - 15), 30, 30);
+  }
+  if (b.kind === 'pvz') { c.fillStyle = '#c58cff'; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(24 + i * 22, 24, 8, 0, 7); c.fill(); c.beginPath(); c.arc(w - 24 - i * 22, 24, 8, 0, 7); c.fill(); } }
+  cv.noLogoYet = (b.kind === 'bank' && !(IMG.sber && IMG.sber.width));
+  return cv;
+}
+function bldCanvas(b) { let cv = GFX.bcache.get(b.id); if (!cv || cv.noLogoYet && IMG.sber && IMG.sber.width) { cv = buildCache(b); GFX.bcache.set(b.id, cv); } return cv; }
+function drawBuilding(b) {   // здание целиком запечено в чанк земли; тут только то, что меняется: дверь
+  const d = b.door, opened = S.unlocked[b.id] || b.kind !== 'hrush' || b.isHome;
+  // навес над дверью у магазинов
+  if (b.kind !== 'hrush' && b.kind !== 'house') {
+    const horiz = d.w > d.h; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(d.x - 2, d.y - 2, d.w + 4, d.h + 4);
+    for (let i = 0; i < (horiz ? 6 : 6); i++) { ctx.fillStyle = i % 2 ? '#fff' : '#d33a3a'; if (horiz) ctx.fillRect(d.x - 4 + i * (d.w + 8) / 6, d.y - 6, (d.w + 8) / 6, 7); else ctx.fillRect(d.x - 6, d.y - 4 + i * (d.h + 8) / 6, 7, (d.h + 8) / 6); }
+  }
+  ctx.fillStyle = b.kind === 'hrush' && !opened ? '#555b63' : '#5d3a1a'; ctx.fillRect(d.x, d.y, d.w, d.h);
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(d.x, d.y, d.w, 3); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(d.x, d.y, d.w, d.h);
+  if (b.kind === 'hrush') { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = '700 13px system-ui'; ctx.fillText(b.mission && S.brokenDoor ? 'выбита' : (opened ? 'подъезд' : ''), d.x + d.w / 2, d.y + d.h / 2); if (!opened) drawIcon(ctx, 'lock', d.x + d.w / 2, d.y + d.h / 2, 22); }
+  ctx.fillStyle = '#ffe45e'; ctx.beginPath(); ctx.arc(b.front.x, b.front.y, 5, 0, 7); ctx.fill();
+  ctx.textBaseline = 'alphabetic';
+}
+
+/* ---------- машины ---------- */
+function drawCar(c) {
+  const sp = c.sp, L = sp.len, W = sp.wid; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.ang);
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; roundRect(-L / 2 + 5, -W / 2 + 7, L, W, 9); ctx.fill();
+  ctx.fillStyle = '#16161c'; ctx.fillRect(-L * 0.34, -W / 2 - 2, 14, 4); ctx.fillRect(-L * 0.34, W / 2 - 2, 14, 4); ctx.fillRect(L * 0.2, -W / 2 - 2, 14, 4); ctx.fillRect(L * 0.2, W / 2 - 2, 14, 4);   // колёса
+  ctx.fillStyle = c.col; roundRect(-L / 2, -W / 2, L, W, 9); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; roundRect(-L / 2 + 3, -W / 2 + 2, L - 6, W * 0.32, 6); ctx.fill();      // блик по верхнему борту
+  ctx.fillStyle = 'rgba(0,0,0,.2)'; roundRect(-L / 2 + 3, W / 2 - W * 0.3, L - 6, W * 0.28, 6); ctx.fill();        // тень по нижнему
+  ctx.fillStyle = 'rgba(15,25,45,.85)'; roundRect(-L * 0.12, -W / 2 + 4, L * 0.36, W - 8, 5); ctx.fill();
+  ctx.fillStyle = 'rgba(160,200,240,.35)'; ctx.beginPath(); ctx.moveTo(L * 0.14, -W / 2 + 5); ctx.lineTo(L * 0.22, -W / 2 + 5); ctx.lineTo(L * 0.08, W / 2 - 5); ctx.lineTo(-L * 0.02, W / 2 - 5); ctx.closePath(); ctx.fill();   // блик на стекле
+  ctx.fillStyle = 'rgba(15,25,45,.7)'; roundRect(-L * 0.42, -W / 2 + 5, L * 0.2, W - 10, 4); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fillRect(-L * 0.2, -W / 2 + 2, L * 0.08, W - 4);
+  ctx.fillStyle = '#fff6b0'; ctx.fillRect(L / 2 - 5, -W / 2 + 3, 5, 8); ctx.fillRect(L / 2 - 5, W / 2 - 11, 5, 8);
+  ctx.fillStyle = '#c4122f'; ctx.fillRect(-L / 2, -W / 2 + 3, 3, 8); ctx.fillRect(-L / 2, W / 2 - 11, 3, 8);
+  if (c.type === 6) { ctx.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 4; i++) ctx.fillRect(-L * 0.3 + i * 18, -W / 2 + 3, 12, W - 6); }
+  if (c.hp < 45) { ctx.fillStyle = 'rgba(40,40,40,.55)'; ctx.beginPath(); ctx.arc(L / 3, 0, 12 + Math.sin(T * 9) * 3, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(80,80,80,.35)'; ctx.beginPath(); ctx.arc(L / 3 - 10, Math.sin(T * 5) * 4, 8, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+/* ---------- деревья ---------- */
+function drawTree(t) {
+  const r = t.r, cols = [['#2a6f2d', '#2f7d32', '#4a9c4c'], ['#33803a', '#3a8f3d', '#5bb05c'], ['#245f40', '#2a6f4a', '#478f69']][t.c];
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(t.x + 6, t.y + 8, r * 1.05, r * 0.72, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#4a3220'; ctx.fillRect(t.x - 3, t.y - r * 0.3, 6, r * 0.4);
+  ctx.fillStyle = cols[0]; ctx.beginPath(); ctx.arc(t.x, t.y - r * .6, r, 0, 7); ctx.fill();
+  ctx.fillStyle = cols[1]; ctx.beginPath(); ctx.arc(t.x - r * .12, t.y - r * .72, r * .8, 0, 7); ctx.fill();
+  ctx.fillStyle = cols[2]; ctx.beginPath(); ctx.arc(t.x - r * .3, t.y - r * .95, r * .45, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.beginPath(); ctx.arc(t.x - r * .38, t.y - r * 1.05, r * .2, 0, 7); ctx.fill();
+}
+
+/* ---------- освещение: закат, ночь, фонари, фары, окна, виньетка ---------- */
+function drawLighting(L, Tt, Rr, B) {
+  const { dark, warm } = lightLevel(), a = dark * 0.6;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (warm > 0.01) { ctx.fillStyle = 'rgba(255,130,40,' + (0.14 * warm) + ')'; ctx.fillRect(0, 0, VW, VH); }
+  if (a > 0.01) {
+    ctx.fillStyle = 'rgba(6,10,52,' + a + ')'; ctx.fillRect(0, 0, VW, VH);
+    // огни рисуем в мировых координатах поверх затемнения (аддитивно)
+    ctx.setTransform(DPR * G.zoom, 0, 0, DPR * G.zoom, G._tx, G._ty); ctx.globalCompositeOperation = 'lighter';
+    const k = Math.min(1, dark * 1.3);
+    ctx.globalAlpha = 0.55 * k;
+    for (const l of GFX.lamps) { if (l.x < L - 140 || l.x > Rr + 140 || l.y < Tt - 140 || l.y > B + 140) continue; ctx.drawImage(GFX.glowW, l.x - 110, l.y - 110, 220, 220); }
+    ctx.globalAlpha = 0.5 * k;
+    for (const b of BUILDINGS) { if (b.x + b.w < L - 40 || b.x > Rr + 40 || b.y + b.h < Tt - 40 || b.y > B + 40) continue; const wallH = 30;
+      let i = 0; ctx.fillStyle = 'rgba(255,205,100,.75)'; for (let wx = b.x + 14; wx < b.x + b.w - 24; wx += 36, i++) if (b.kind === 'hrush' || b.kind === 'house' ? winLit(b, i) : true) ctx.fillRect(wx, b.y + b.h - wallH + 8, 18, 14);
+      if (b.kind !== 'hrush' && b.kind !== 'house') ctx.drawImage(GFX.glowW, b.x + b.w / 2 - b.w * 0.5, b.y + b.h - wallH - 60, b.w, 120);
+      const d = b.door; ctx.drawImage(GFX.glowW, d.x + d.w / 2 - 36, d.y + d.h / 2 - 36, 72, 72); }
+    ctx.globalAlpha = 0.9 * k;
+    for (const c of G.cars) { if (c.dead || c.x < L - 200 || c.x > Rr + 200 || c.y < Tt - 200 || c.y > B + 200) continue; if (!c.ai && c !== P.car && Math.abs(c.speed || 0) < 5 && !c.lights) continue;
+      const ca = Math.cos(c.ang), sa = Math.sin(c.ang), fl = c.sp.len / 2 + 70, sd = c.sp.wid / 2 - 6;
+      for (const s of [-1, 1]) ctx.drawImage(GFX.glowC, c.x + ca * fl - sa * sd * s - 75, c.y + sa * fl + ca * sd * s - 75, 150, 150);
+      ctx.globalAlpha = 0.5 * k; for (const s of [-1, 1]) ctx.drawImage(GFX.glowR, c.x - ca * (c.sp.len / 2 + 6) - sa * sd * s - 18, c.y - sa * (c.sp.len / 2 + 6) + ca * sd * s - 18, 36, 36); ctx.globalAlpha = 0.9 * k; }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+}
