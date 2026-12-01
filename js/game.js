@@ -124,7 +124,7 @@ function pushOutRect(o, rx, ry, rw, rh, rad) {
 }
 function collideWorld(o, rad) {
   let hit = false;
-  const cx0 = o.x, cy0 = o.y; o.x = clamp(o.x, ISL.x0 + 30, ISL.x1 - 30); o.y = clamp(o.y, ISL.y0 + 30, ISL.y1 - 30); if (o.x !== cx0 || o.y !== cy0) hit = true;
+  if (coastPush(o, 14)) hit = true;   // берег: в воду не зайти
   for (const b of BUILDINGS) {
     if (o.x < b.x - 80 || o.x > b.x + b.w + 80 || o.y < b.y - 80 || o.y > b.y + b.h + 80) continue;
     if (pushOutRect(o, b.x, b.y, b.w, b.h, rad)) hit = true;
@@ -153,8 +153,8 @@ function spawnTraffic() {
   const n = G.cars.filter(c => c.ai).length; if (n >= 14) return;
   for (let tries = 0; tries < 8; tries++) {
     const horiz = Math.random() < 0.5; let x, y, dir;
-    if (horiz) { const k = rint(0, 4); dir = Math.random() < 0.5 ? 0 : 2; y = HY[k] + (dir === 0 ? 20 : -20); x = P.x + rnd(-1500, 1500); if (x < ISL.x0 + 60 || x > ISL.x1 - 60) continue; var ai = { axis: 'h', road: k, dir, cool: 0 }; }
-    else { const k = rint(0, 5); dir = Math.random() < 0.5 ? 1 : 3; x = VX[k] + (dir === 1 ? -20 : 20); y = P.y + rnd(-1200, 1200); if (y < ISL.y0 + 60 || y > ISL.y1 - 60) continue; var ai = { axis: 'v', road: k, dir, cool: 0 }; }
+    if (horiz) { const k = rint(0, 4); dir = Math.random() < 0.5 ? 0 : 2; y = HY[k] + (dir === 0 ? HLANE[k] : -HLANE[k]); x = P.x + rnd(-1500, 1500); if (landSDF(x, y) < 170) continue; var ai = { axis: 'h', road: k, dir, cool: 0 }; }
+    else { const k = rint(0, 5); dir = Math.random() < 0.5 ? 1 : 3; x = VX[k] + (dir === 1 ? -VLANE[k] : VLANE[k]); y = P.y + rnd(-1200, 1200); if (landSDF(x, y) < 170) continue; var ai = { axis: 'v', road: k, dir, cool: 0 }; }
     if (dist(x, y, P.x, P.y) < 800) continue;
     if (G.cars.some(c => dist(c.x, c.y, x, y) < 120)) continue;
     const t = rint(0, 6); G.cars.push(mkCar({ x, y, ang: DIRA[dir], type: t, name: ['Жигуль', 'Иномарка', 'Москвичок', 'Пятёрка', 'Копейка', 'Крузак', 'Маршрутка'][t], col: pick(['#c4122f', '#2d6cdf', '#e8e8e8', '#222', '#e0a43a', '#2ea84b', '#8a4fd8', '#f26b21']), ai, driver: pick(['man', 'woman']), speed: 200 }));
@@ -173,8 +173,8 @@ function updTraffic(c, dt) {
   c.speed += clamp(tgt - c.speed, -600 * dt, 220 * dt);
   c.x += DX[d] * c.speed * dt; c.y += DY[d] * c.speed * dt;
   // поддержка полосы
-  if (a.axis === 'h') { const ty = HY[a.road] + (d === 0 ? 20 : -20); c.y += (ty - c.y) * Math.min(1, dt * 5); }
-  else { const tx = VX[a.road] + (d === 1 ? -20 : 20); c.x += (tx - c.x) * Math.min(1, dt * 5); }
+  if (a.axis === 'h') { const ty = HY[a.road] + (d === 0 ? HLANE[a.road] : -HLANE[a.road]); c.y += (ty - c.y) * Math.min(1, dt * 5); }
+  else { const tx = VX[a.road] + (d === 1 ? -VLANE[a.road] : VLANE[a.road]); c.x += (tx - c.x) * Math.min(1, dt * 5); }
   c.ang += angDiff(c.ang, DIRA[d]) * Math.min(1, dt * 6);
   // перекрёстки
   if (a.cool <= 0) {
@@ -189,7 +189,8 @@ function updTraffic(c, dt) {
       }
     }
   }
-  if (c.x < ISL.x0 + 50 || c.x > ISL.x1 - 50 || c.y < ISL.y0 + 50 || c.y > ISL.y1 - 50) { a.dir = (a.dir + 2) % 4; c.x = clamp(c.x, ISL.x0 + 52, ISL.x1 - 52); c.y = clamp(c.y, ISL.y0 + 52, ISL.y1 - 52); }
+  if (a.turnT === undefined || a.turnT < T - 2) { if (landSDF(c.x + DX[a.dir] * 110, c.y + DY[a.dir] * 110) < 95) { a.dir = (a.dir + 2) % 4; a.turnT = T; } }   // дорога кончилась у берега — разворот
+  coastPush(c, 40);
 }
 const CI = { l: 0, r: 0, gas: 0, brk: 0, hb: 0, nit: 0 };   // экранные кнопки машины
 (function () { const map = { cL: 'l', cR: 'r', cGas: 'gas', cBrk: 'brk', cHb: 'hb', cNit: 'nit' };
@@ -274,7 +275,7 @@ function spawnPeds() {
   const cnt = G.peds.filter(p => p.alive && !p.cop && !p.guard).length; if (cnt >= 34) return;
   for (let tries = 0; tries < 10; tries++) {
     const a = rnd(0, 6.28), d = rnd(520, 1100); const x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
-    if (x < ISL.x0 + 60 || x > ISL.x1 - 60 || y < ISL.y0 + 60 || y > ISL.y1 - 60) continue; if (inBuilding(x, y, 24)) continue;
+    if (landSDF(x, y) < 100) continue; if (inBuilding(x, y, 24)) continue;
     // предпочитаем тротуары/дворы, не середину дороги
     if (onRoad(x, y, -52)) continue;
     const r = Math.random(); const kind = r < 0.38 ? 'man' : r < 0.76 ? 'woman' : r < 0.88 ? 'cat' : 'pigeon';
@@ -326,7 +327,7 @@ function spawnCops() {
   for (let i = 0; i < 8; i++) {
     if (G.copAng === undefined || T - (G.lastCrime || 0) > 30 || !G.peds.some(q => q.cop && q.alive)) G.copAng = rnd(0, 6.28);   // полиция приезжает с одной стороны
     const a = G.copAng + rnd(-0.5, 0.5), d = rnd(650, 900), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
-    if (x < ISL.x0 + 60 || x > ISL.x1 - 60 || y < ISL.y0 + 60 || y > ISL.y1 - 60 || inBuilding(x, y, 30)) continue;
+    if (landSDF(x, y) < 100 || inBuilding(x, y, 30)) continue;
     const c = mkPed('cop', x, y); c.cop = true; c.spd = 175; c.fireT = rnd(0.5, 1.5); G.peds.push(c); return;
   }
 }
@@ -494,6 +495,7 @@ function update(dt) {
   if (T - G.lastSave > 8) { G.lastSave = T; saveGame(); }
 }
 function updateOutdoor(dt, mv) {
+  if (!P.car && landSDF(P.x, P.y) < -80) { const h = SPECIAL.home; P.x = h.front.x; P.y = h.front.y; G.cam.x = P.x; G.cam.y = P.y; }   // старое сохранение: позиция в воде
   const inc = !!P.car; if (G._incar !== inc) { G._incar = inc; document.body.classList.toggle('incar', inc); if (!inc) for (const k in CI) CI[k] = 0; }
   // игрок
   if (P.car) {

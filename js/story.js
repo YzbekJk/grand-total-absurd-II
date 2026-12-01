@@ -108,18 +108,21 @@ function drawMap() {
   const ox = r.width / 2 - ((ISL.x0 + ISL.x1) / 2) * sc, oy = r.height / 2 - ((ISL.y0 + ISL.y1) / 2) * sc; mapT = { sc, ox, oy };
   const c = mctx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.fillStyle = '#2a79b8'; c.fillRect(0, 0, r.width, r.height);
   const X = x => x * sc + ox, Y = y => y * sc + oy;
-  c.fillStyle = '#ecdca0'; c.fillRect(X(ISL.x0 - 40), Y(ISL.y0 - 40), (ISL.x1 - ISL.x0 + 80) * sc, (ISL.y1 - ISL.y0 + 80) * sc);
-  c.fillStyle = '#6aa84f'; c.fillRect(X(ISL.x0 + 90), Y(ISL.y0 + 90), (ISL.x1 - ISL.x0 - 180) * sc, (ISL.y1 - ISL.y0 - 180) * sc);
-  HY.forEach((y, k) => { c.fillStyle = k === 2 ? '#ffd23f' : '#fff'; c.fillRect(X(ISL.x0), Y(y - HWID[k] / 2), (ISL.x1 - ISL.x0) * sc, HWID[k] * sc); });
-  VX.forEach(x => { c.fillStyle = '#fff'; c.fillRect(X(x - VWID / 2), Y(ISL.y0), VWID * sc, (ISL.y1 - ISL.y0) * sc); });
+  const cp = new Path2D(); COAST.forEach((q, i) => i ? cp.lineTo(X(q[0]), Y(q[1])) : cp.moveTo(X(q[0]), Y(q[1]))); cp.closePath();
+  c.lineJoin = 'round'; c.fillStyle = c.strokeStyle = '#ecdca0'; c.lineWidth = Math.max(5, 56 * sc); c.fill(cp); c.stroke(cp);
+  c.save(); c.clip(cp); c.fillStyle = '#6aa84f'; c.fillRect(0, 0, r.width, r.height);
+  for (const pk of SPECIAL.parks) { c.fillStyle = '#3f8a3a'; c.fillRect(X(pk.x0), Y(pk.y0), (pk.x1 - pk.x0) * sc, (pk.y1 - pk.y0) * sc); }
+  HY.forEach((y, k) => { c.fillStyle = HWID[k] >= 250 ? '#ffd23f' : '#fff'; c.fillRect(0, Y(y - HWID[k] / 2), r.width, HWID[k] * sc); });
+  VX.forEach((x, k) => { c.fillStyle = VWID[k] >= 250 ? '#ffd23f' : '#fff'; c.fillRect(X(x - VWID[k] / 2), 0, VWID[k] * sc, r.height); });
+  c.strokeStyle = '#ecdca0'; c.lineWidth = Math.max(8, 130 * sc); c.stroke(cp); c.restore();
   for (const b of BUILDINGS) { c.fillStyle = KIND[b.kind].roof; c.fillRect(X(b.x), Y(b.y), b.w * sc, b.h * sc); }
   c.textAlign = 'center'; c.textBaseline = 'middle';
   const ic = { bank: 'bank', gun: 'gun', pvz: 'box', police: 'cop', pharm: 'pill', cafe: 'burger' };
   for (const b of BUILDINGS) if (ic[b.kind]) { drawIcon(c, ic[b.kind], X(b.x + b.w / 2), Y(b.y + b.h / 2), Math.max(16, 40 * sc)); }
   c.font = '800 ' + Math.max(11, 30 * sc) + 'px system-ui'; c.lineWidth = 4; c.strokeStyle = '#000'; c.fillStyle = '#fff';
-  STREETS.forEach(s => { if (s.h) { c.strokeText(s.name, X(ISL.x0 + 330), Y(s.pos)); c.fillText(s.name, X(ISL.x0 + 330), Y(s.pos)); c.strokeText(s.name, X(ISL.x1 - 330), Y(s.pos)); c.fillText(s.name, X(ISL.x1 - 330), Y(s.pos)); }
-    else { c.save(); c.translate(X(s.pos), Y(ISL.y0 + 260)); c.rotate(-Math.PI / 2); c.strokeText(s.name, 0, 0); c.fillText(s.name, 0, 0); c.restore(); c.save(); c.translate(X(s.pos), Y(ISL.y1 - 260)); c.rotate(-Math.PI / 2); c.strokeText(s.name, 0, 0); c.fillText(s.name, 0, 0); c.restore(); } });
-  c.font = '800 ' + Math.max(16, 44 * sc) + 'px system-ui'; c.fillStyle = '#ffe45e'; c.strokeText('СЛИВОГРАД · Фиджи', X(3450), Y(ISL.y0 - 5)); c.fillText('СЛИВОГРАД · Фиджи', X(3450), Y(ISL.y0 - 5));
+  HY.forEach((y, k) => { const sp = roadSpan(true, k, 200); if (!sp) return; const nm = STREETS[k].name; for (const x of [sp[0] + 260, sp[1] - 260]) { if (x < sp[0] || x > sp[1]) continue; c.strokeText(nm, X(x), Y(y)); c.fillText(nm, X(x), Y(y)); } });
+  VX.forEach((x, k) => { const sp = roadSpan(false, k, 200); if (!sp) return; const nm = STREETS[HY.length + k].name; for (const y of [sp[0] + 260, sp[1] - 260]) { if (y < sp[0] || y > sp[1]) continue; c.save(); c.translate(X(x), Y(y)); c.rotate(-Math.PI / 2); c.strokeText(nm, 0, 0); c.fillText(nm, 0, 0); c.restore(); } });
+  c.font = '800 ' + Math.max(16, 44 * sc) + 'px system-ui'; c.fillStyle = '#ffe45e'; c.strokeText('СЛИВОГРАД · Фиджи', X(3450), Y(ISL.y0 - 60)); c.fillText('СЛИВОГРАД · Фиджи', X(3450), Y(ISL.y0 - 60));
   const home = SPECIAL.home; drawIcon(c, 'house', X(home.x + home.w / 2), Y(home.y + home.h / 2), Math.max(18, 46 * sc));
   const q = questTarget(); if (q) { drawIcon(c, 'exclaim', X(q.x), Y(q.y), Math.max(22, 56 * sc)); }
   if (S.waypoint) { drawIcon(c, 'pin', X(S.waypoint.x), Y(S.waypoint.y) - 10, Math.max(24, 58 * sc)); }

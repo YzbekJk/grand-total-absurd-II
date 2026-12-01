@@ -15,12 +15,12 @@ function initGfx() {
   const glow = (r, g, b) => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',1)'); gr.addColorStop(0.35, 'rgba(' + r + ',' + g + ',' + b + ',.45)'); gr.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return c; };
   { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); const gr = x.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, 'rgba(255,248,215,.55)'); gr.addColorStop(1, 'rgba(255,248,215,0)'); x.fillStyle = gr; x.beginPath(); x.moveTo(0, 52); x.lineTo(256, 0); x.lineTo(256, 128); x.lineTo(0, 76); x.closePath(); x.fill(); GFX.cone = c; }
   GFX.glowW = glow(255, 214, 140); GFX.glowC = glow(255, 250, 220); GFX.glowR = glow(255, 60, 40);
-  // фонари вдоль улиц (только визуал)
-  HY.forEach((y, k) => { const hw = HWID[k] / 2; let i = 0; for (let x = ISL.x0 + 160; x < ISL.x1 - 100; x += 380) { if (VX.some(v => Math.abs(v - x) < VWID / 2 + 90)) continue; GFX.lamps.push({ x, y: y + (i++ % 2 ? hw + 14 : -hw - 14) }); } });
-  VX.forEach(x => { let i = 0; for (let y = ISL.y0 + 160; y < ISL.y1 - 100; y += 380) { if (HY.some((h, k) => Math.abs(h - y) < HWID[k] / 2 + 90)) continue; GFX.lamps.push({ x: x + (i++ % 2 ? VWID / 2 + 14 : -VWID / 2 - 14), y }); } });
+  // фонари вдоль улиц (только визуал, только на суше)
+  HY.forEach((y, k) => { const hw = HWID[k] / 2; let i = 0; for (let x = ISL.x0 + 160; x < ISL.x1 - 100; x += 380) { if (VX.some((v, j) => Math.abs(v - x) < VWID[j] / 2 + 90)) continue; const ly = y + (i++ % 2 ? hw + 14 : -hw - 14); if (landSDF(x, ly) > 140) GFX.lamps.push({ x, y: ly }); } });
+  VX.forEach((x, k) => { let i = 0; for (let y = ISL.y0 + 160; y < ISL.y1 - 100; y += 380) { if (HY.some((h, j) => Math.abs(h - y) < HWID[j] / 2 + 90)) continue; const lx = x + (i++ % 2 ? VWID[k] / 2 + 14 : -VWID[k] / 2 - 14); if (landSDF(lx, y) > 140) GFX.lamps.push({ x: lx, y }); } });
   // промежутки между перекрёстками — чтобы краевые линии не шли через перекрёстки
-  const xs = [[ISL.x0, VX[0] - VWID / 2]]; for (let i = 0; i < VX.length - 1; i++) xs.push([VX[i] + VWID / 2, VX[i + 1] - VWID / 2]); xs.push([VX[VX.length - 1] + VWID / 2, ISL.x1]); GFX.gapsX = xs;
-  const ys = [[ISL.y0, HY[0] - HWID[0] / 2]]; for (let i = 0; i < HY.length - 1; i++) ys.push([HY[i] + HWID[i] / 2, HY[i + 1] - HWID[i + 1] / 2]); ys.push([HY[HY.length - 1] + HWID[HY.length - 1] / 2, ISL.y1]); GFX.gapsY = ys;
+  const xs = [[ISL.x0 - 50, VX[0] - VWID[0] / 2]]; for (let i = 0; i < VX.length - 1; i++) xs.push([VX[i] + VWID[i] / 2, VX[i + 1] - VWID[i + 1] / 2]); xs.push([VX[VX.length - 1] + VWID[VX.length - 1] / 2, ISL.x1 + 50]); GFX.gapsX = xs;
+  const ys = [[ISL.y0 - 50, HY[0] - HWID[0] / 2]]; for (let i = 0; i < HY.length - 1; i++) ys.push([HY[i] + HWID[i] / 2, HY[i + 1] - HWID[i + 1] / 2]); ys.push([HY[HY.length - 1] + HWID[HY.length - 1] / 2, ISL.y1 + 50]); GFX.gapsY = ys;
 }
 
 function lightLevel() {
@@ -31,55 +31,66 @@ function lightLevel() {
 }
 
 /* ---------- земля ---------- */
+function coastPath() { if (!GFX.coast) { const p = new Path2D(); COAST.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); p.closePath(); GFX.coast = p; } return GFX.coast; }
+const HTINT = ['rgba(150,110,60,.10)', 'rgba(0,0,0,0)', 'rgba(0,0,0,.22)', 'rgba(70,100,150,.10)', 'rgba(0,0,0,.06)'], VTINT = ['rgba(0,0,0,.04)', 'rgba(150,110,60,.09)', 'rgba(0,0,0,.2)', 'rgba(255,235,200,.07)', 'rgba(70,100,150,.09)', 'rgba(0,0,0,.08)'];
 function groundStatic(ctx, L, Tt, Rr, B) {   // ctx — параметр: рисуем в кэш-чанк
-  const X0 = ISL.x0, X1 = ISL.x1, Y0 = ISL.y0, Y1 = ISL.y1, w = Rr - L, h = B - Tt;
-  // вода: глубина и мелководье
+  const w = Rr - L, h = B - Tt, cp = coastPath(), SW = 34;
+  ctx.lineJoin = 'round';
   ctx.fillStyle = '#1f6aa8'; ctx.fillRect(L, Tt, w, h);
-  const bands = [[320, '#2677b6'], [220, '#2f88c7'], [140, '#3b9ad6'], [80, '#55b4e2']];
-  for (const [e, col] of bands) { ctx.fillStyle = col; ctx.fillRect(X0 - e, Y0 - e, X1 - X0 + 2 * e, Y1 - Y0 + 2 * e); }
-  ctx.fillStyle = '#d8c58a'; ctx.fillRect(X0 - 44, Y0 - 44, X1 - X0 + 88, Y1 - Y0 + 88);
-  ctx.fillStyle = GFX.sand; ctx.fillRect(X0 - 34, Y0 - 34, X1 - X0 + 68, Y1 - Y0 + 68);
-  ctx.fillStyle = 'rgba(120,90,30,.12)'; ctx.fillRect(X0 - 34, Y0 - 34, X1 - X0 + 68, 14); ctx.fillRect(X0 - 34, Y0 - 34, 14, Y1 - Y0 + 68);
-  ctx.fillStyle = GFX.grass; ctx.fillRect(X0 + 90, Y0 + 90, X1 - X0 - 180, Y1 - Y0 - 180);
+  for (const [e, col] of [[640, '#2677b6'], [440, '#2f88c7'], [280, '#3b9ad6'], [160, '#55b4e2']]) { ctx.strokeStyle = col; ctx.lineWidth = e; ctx.stroke(cp); }   // мелководье вокруг острова
+  ctx.fillStyle = ctx.strokeStyle = '#d8c58a'; ctx.lineWidth = 58; ctx.fill(cp); ctx.stroke(cp);                                                          // мокрый песок
+  ctx.fillStyle = ctx.strokeStyle = GFX.sand; ctx.lineWidth = 38; ctx.fill(cp); ctx.stroke(cp);                                                          // пляж
+  ctx.save(); ctx.clip(cp);
+  ctx.fillStyle = GFX.grass; ctx.fillRect(L, Tt, w, h);
   // кварталы
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) {
-    const x0 = VX[c] + VWID / 2, x1 = VX[c + 1] - VWID / 2, y0 = HY[r] + HWID[r] / 2, y1 = HY[r + 1] - HWID[r + 1] / 2;
+  for (let r = 0; r < HY.length - 1; r++) for (let c = 0; c < VX.length - 1; c++) {
+    const x0 = VX[c] + VWID[c] / 2, x1 = VX[c + 1] - VWID[c + 1] / 2, y0 = HY[r] + HWID[r] / 2, y1 = HY[r + 1] - HWID[r + 1] / 2;
     if (x1 < L || x0 > Rr || y1 < Tt || y0 > B) continue;
-    ctx.fillStyle = GFX.grass; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     ctx.fillStyle = (r + c) % 2 ? 'rgba(20,80,40,.10)' : 'rgba(255,255,200,.06)'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     ctx.fillStyle = 'rgba(190,170,120,.35)'; ctx.fillRect(x0 + (x1 - x0) / 2 - 14, y0, 28, y1 - y0); ctx.fillRect(x0, y0 + (y1 - y0) / 2 - 14, x1 - x0, 28);
   }
-  // тротуары, дороги
-  const SW = 34;
+  // парки: тёмная трава, аллеи по кругу, пруд
+  for (const pk of SPECIAL.parks) { if (pk.x1 < L || pk.x0 > Rr || pk.y1 < Tt || pk.y0 > B) continue; const cx = (pk.x0 + pk.x1) / 2, cy = (pk.y0 + pk.y1) / 2;
+    ctx.fillStyle = 'rgba(10,70,30,.28)'; ctx.fillRect(pk.x0, pk.y0, pk.x1 - pk.x0, pk.y1 - pk.y0);
+    ctx.strokeStyle = 'rgba(205,190,140,.85)'; ctx.lineWidth = 22; ctx.strokeRect(pk.x0 + 40, pk.y0 + 40, pk.x1 - pk.x0 - 80, pk.y1 - pk.y0 - 80); ctx.beginPath(); ctx.moveTo(pk.x0 + 40, pk.y0 + 40); ctx.lineTo(pk.x1 - 40, pk.y1 - 40); ctx.moveTo(pk.x1 - 40, pk.y0 + 40); ctx.lineTo(pk.x0 + 40, pk.y1 - 40); ctx.stroke();
+    ctx.fillStyle = '#7bb8e0'; ctx.strokeStyle = '#c9b98a'; ctx.lineWidth = 10; ctx.beginPath(); ctx.ellipse(cx, cy, 110, 78, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(cx - 30, cy - 22, 34, 12, -0.3, 0, 7); ctx.fill(); }
+  // тротуары, дороги (разной ширины и вида)
   ctx.fillStyle = GFX.walk;
-  HY.forEach((y, k) => { const hw = HWID[k]; if (y + hw / 2 + SW < Tt || y - hw / 2 - SW > B) return; ctx.fillRect(X0, y - hw / 2 - SW, X1 - X0, hw + SW * 2); });
-  VX.forEach(x => { if (x + VWID / 2 + SW < L || x - VWID / 2 - SW > Rr) return; ctx.fillRect(x - VWID / 2 - SW, Y0, VWID + SW * 2, Y1 - Y0); });
-  ctx.fillStyle = GFX.asph;
-  HY.forEach((y, k) => { const hw = HWID[k]; if (y + hw / 2 < Tt || y - hw / 2 > B) return; ctx.fillRect(X0, y - hw / 2, X1 - X0, hw); if (k === 2) { ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(X0, y - hw / 2, X1 - X0, hw); ctx.fillStyle = GFX.asph; } });
-  VX.forEach(x => { if (x + VWID / 2 < L || x - VWID / 2 > Rr) return; ctx.fillRect(x - VWID / 2, Y0, VWID, Y1 - Y0); });
-  // бордюры (только между перекрёстками)
+  HY.forEach((y, k) => { const hw = HWID[k]; if (y + hw / 2 + SW < Tt || y - hw / 2 - SW > B) return; ctx.fillRect(L, y - hw / 2 - SW, w, hw + SW * 2); });
+  VX.forEach((x, k) => { const vw = VWID[k]; if (x + vw / 2 + SW < L || x - vw / 2 - SW > Rr) return; ctx.fillRect(x - vw / 2 - SW, Tt, vw + SW * 2, h); });
+  const road = (rx, ry, rw, rh, tint) => { ctx.fillStyle = GFX.asph; ctx.fillRect(rx, ry, rw, rh); if (tint) { ctx.fillStyle = tint; ctx.fillRect(rx, ry, rw, rh); } };
+  HY.forEach((y, k) => { const hw = HWID[k]; if (y + hw / 2 < Tt || y - hw / 2 > B) return; road(L, y - hw / 2, w, hw, HTINT[k]); });
+  VX.forEach((x, k) => { const vw = VWID[k]; if (x + vw / 2 < L || x - vw / 2 > Rr) return; road(x - vw / 2, Tt, vw, h, VTINT[k]); });
+  // бордюры
   ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 3; ctx.beginPath();
   HY.forEach((y, k) => { const hw = HWID[k] / 2; if (y + hw + 6 < Tt || y - hw - 6 > B) return; for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.moveTo(a, y - hw); ctx.lineTo(b, y - hw); ctx.moveTo(a, y + hw); ctx.lineTo(b, y + hw); } });
-  VX.forEach(x => { if (x + VWID < L || x - VWID > Rr) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.moveTo(x - VWID / 2, a); ctx.lineTo(x - VWID / 2, b); ctx.moveTo(x + VWID / 2, a); ctx.lineTo(x + VWID / 2, b); } });
+  VX.forEach((x, k) => { const vw = VWID[k] / 2; if (x + vw + 6 < L || x - vw - 6 > Rr) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.moveTo(x - vw, a); ctx.lineTo(x - vw, b); ctx.moveTo(x + vw, a); ctx.lineTo(x + vw, b); } });
   ctx.stroke();
-  // белые краевые линии и жёлтая разделительная
+  // разметка: у узких переулков её нет, у обычных — белые края и жёлтый пунктир, у проспекта — газон посередине
   ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 2.5; ctx.beginPath();
-  HY.forEach((y, k) => { const hw = HWID[k] / 2 - 7; if (y + hw + 6 < Tt || y - hw - 6 > B) return; for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.moveTo(a, y - hw); ctx.lineTo(b, y - hw); ctx.moveTo(a, y + hw); ctx.lineTo(b, y + hw); } });
-  VX.forEach(x => { if (x + VWID < L || x - VWID > Rr) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.moveTo(x - VWID / 2 + 7, a); ctx.lineTo(x - VWID / 2 + 7, b); ctx.moveTo(x + VWID / 2 - 7, a); ctx.lineTo(x + VWID / 2 - 7, b); } });
+  HY.forEach((y, k) => { if (HWID[k] <= 150) return; const hw = HWID[k] / 2 - 7; if (y + hw + 6 < Tt || y - hw - 6 > B) return; for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.moveTo(a, y - hw); ctx.lineTo(b, y - hw); ctx.moveTo(a, y + hw); ctx.lineTo(b, y + hw); } });
+  VX.forEach((x, k) => { if (VWID[k] <= 150) return; const vw = VWID[k] / 2 - 7; if (x + vw + 6 < L || x - vw - 6 > Rr) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.moveTo(x - vw, a); ctx.lineTo(x - vw, b); ctx.moveTo(x + vw, a); ctx.lineTo(x + vw, b); } });
   ctx.stroke();
   ctx.strokeStyle = '#e8d34a'; ctx.lineWidth = 4; ctx.setLineDash([36, 28]); ctx.beginPath();
-  HY.forEach(y => { if (y > Tt - 10 && y < B + 10) for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.moveTo(a, y); ctx.lineTo(b, y); } });
-  VX.forEach(x => { if (x > L - 10 && x < Rr + 10) for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.moveTo(x, a); ctx.lineTo(x, b); } });
+  HY.forEach((y, k) => { if (HWID[k] <= 150 || HWID[k] >= 250 || y < Tt - 10 || y > B + 10) return; for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.moveTo(a, y); ctx.lineTo(b, y); } });
+  VX.forEach((x, k) => { if (VWID[k] <= 150 || VWID[k] >= 250 || x < L - 10 || x > Rr + 10) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.moveTo(x, a); ctx.lineTo(x, b); } });
   ctx.stroke(); ctx.setLineDash([]);
-  // зебры на всех четырёх сторонах перекрёстка
+  // газон-разделитель на проспектах
+  HY.forEach((y, k) => { if (HWID[k] < 250 || y < Tt - 30 || y > B + 30) return; for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.fillStyle = '#c9c3b0'; ctx.fillRect(a, y - 17, b - a, 34); ctx.fillStyle = GFX.grass; ctx.fillRect(a, y - 12, b - a, 24); } });
+  VX.forEach((x, k) => { if (VWID[k] < 250 || x < L - 30 || x > Rr + 30) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.fillStyle = '#c9c3b0'; ctx.fillRect(x - 17, a, 34, b - a); ctx.fillStyle = GFX.grass; ctx.fillRect(x - 12, a, 24, b - a); } });
+  // зебры на сторонах перекрёстков
   ctx.fillStyle = 'rgba(255,255,255,.82)';
-  VX.forEach(vx => HY.forEach((hy, k) => {
-    const hw = HWID[k] / 2, vw = VWID / 2; if (Math.abs(vx - (L + Rr) / 2) > w || Math.abs(hy - (Tt + B) / 2) > h) return;
-    for (let i = -3; i <= 3; i++) { const sx = vx + i * 22 - 4; ctx.fillRect(sx, hy - hw - 30, 8, 24); ctx.fillRect(sx, hy + hw + 6, 8, 24); }
-    for (let i = -Math.floor((hw - 8) / 22); i <= Math.floor((hw - 8) / 22); i++) { const sy = hy + i * 22 - 4; ctx.fillRect(vx - vw - 30, sy, 24, 8); ctx.fillRect(vx + vw + 6, sy, 24, 8); }
+  VX.forEach((vx, i) => HY.forEach((hy, k) => {
+    const hw = HWID[k] / 2, vw = VWID[i] / 2; if (Math.abs(vx - (L + Rr) / 2) > w || Math.abs(hy - (Tt + B) / 2) > h) return;
+    for (let q = -Math.floor((vw - 10) / 22); q <= Math.floor((vw - 10) / 22); q++) { const sx = vx + q * 22 - 4; ctx.fillRect(sx, hy - hw - 30, 8, 24); ctx.fillRect(sx, hy + hw + 6, 8, 24); }
+    for (let q = -Math.floor((hw - 10) / 22); q <= Math.floor((hw - 10) / 22); q++) { const sy = hy + q * 22 - 4; ctx.fillRect(vx - vw - 30, sy, 24, 8); ctx.fillRect(vx + vw + 6, sy, 24, 8); }
   }));
   // скамейки
   for (const b of BENCHES) { if (b.x < L - 60 || b.x > Rr + 60 || b.y < Tt - 60 || b.y > B + 60) continue; ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(b.x - 22, b.y - 3, 52, 18); ctx.fillStyle = '#5a3d22'; ctx.fillRect(b.x - 24, b.y - 8, 48, 16); ctx.fillStyle = '#9a6d3c'; ctx.fillRect(b.x - 24, b.y - 12, 48, 5); ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(b.x - 24, b.y - 12, 48, 1.5); }
+  // пляжная полоса поверх краёв дорог и дворов
+  ctx.strokeStyle = GFX.sand; ctx.lineWidth = 130; ctx.stroke(cp);
+  ctx.strokeStyle = 'rgba(150,110,40,.16)'; ctx.lineWidth = 18; ctx.stroke(cp);
+  ctx.restore();
 }
 
 /* ---------- чанки статичной земли (кэш): рисуем один раз, дальше — drawImage ---------- */
@@ -108,10 +119,9 @@ function drawGround(L, Tt, Rr, B) {
   // волны (только на воде) и пена прибоя
   const X0 = ISL.x0, X1 = ISL.x1, Y0 = ISL.y0, Y1 = ISL.y1;
   ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 3; ctx.beginPath();
-  for (let y = Math.floor(Tt / 90) * 90; y < B; y += 90) for (let x = Math.floor(L / 140) * 140; x < Rr; x += 140) { if (x > X0 - 60 && x < X1 + 20 && y > Y0 - 60 && y < Y1 + 20) continue; const o = Math.sin(T * 0.8 + x * 0.01 + y * 0.02) * 10; ctx.moveTo(x + o, y); ctx.quadraticCurveTo(x + 20 + o, y - 8, x + 40 + o, y); }
+  for (let y = Math.floor(Tt / 90) * 90; y < B; y += 90) for (let x = Math.floor(L / 140) * 140; x < Rr; x += 140) { if (landSDF(x, y) > -90) continue; const o = Math.sin(T * 0.8 + x * 0.01 + y * 0.02) * 10; ctx.moveTo(x + o, y); ctx.quadraticCurveTo(x + 20 + o, y - 8, x + 40 + o, y); }
   ctx.stroke();
-  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 7; ctx.setLineDash([70, 34]); ctx.lineDashOffset = -T * 22; const sw = Math.sin(T * 0.9) * 6;
-  ctx.strokeRect(X0 - 52 + sw, Y0 - 52 + sw, X1 - X0 + 104 - 2 * sw, Y1 - Y0 + 104 - 2 * sw); ctx.restore();
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 + Math.sin(T * 1.3) * 0.12).toFixed(2) + ')'; ctx.lineWidth = 8; ctx.setLineDash([70, 34]); ctx.lineDashOffset = -T * 22; ctx.lineJoin = 'round'; ctx.stroke(coastPath()); ctx.restore();
 }
 
 /* ---------- здания (статичная часть — в кэш) ---------- */
