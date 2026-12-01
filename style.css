@@ -157,3 +157,7 @@ body.incar #carpad.hidden{display:block!important}
 body.incar #bWeap{display:none}
 body.incar #bAct{right:auto;left:50%;margin-left:-62px;width:124px;height:46px;border-radius:23px;bottom:calc(14px + env(safe-area-inset-bottom));font-size:16px}
 .tri{display:block;width:0;height:0;border-style:solid}.tri.l{border-width:15px 24px 15px 0;border-color:transparent #fff transparent transparent;margin-right:4px}.tri.r{border-width:15px 0 15px 24px;border-color:transparent transparent transparent #fff;margin-left:4px}
+
+#bPunch{right:max(108px,calc(env(safe-area-inset-right) + 108px));bottom:calc(100px + env(safe-area-inset-bottom));width:66px;height:66px;background:#d03a2acc;font-size:30px;touch-action:none}
+#bPunch.on{filter:brightness(1.4);transform:scale(.92)}
+@media (pointer:fine){#bPunch{display:none}}

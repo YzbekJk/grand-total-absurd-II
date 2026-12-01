@@ -58,7 +58,7 @@ const sfx = { shot: () => beep(180, .09, 'sawtooth', .07, -120), punch: () => be
 
 /* ---------- ввод ---------- */
 const keys = {};
-const IN = { jx: 0, jy: 0, joyId: null, joyBase: null, joyKnob: null, aim: null, aimId: null, mouseDown: false, mouse: { x: VW / 2, y: VH / 2 } };
+const IN = { btn: 0, jx: 0, jy: 0, joyId: null, joyBase: null, joyKnob: null, aim: null, aimId: null, mouseDown: false, mouse: { x: VW / 2, y: VH / 2 } };
 addEventListener('keydown', e => {
   if (e.repeat) return; keys[e.code] = true;
   if (UI.anyOpen()) { if ((e.code === 'KeyQ' || e.code === 'Tab') && !$('wheel').classList.contains('hidden')) { UI.closeTop(); e.preventDefault(); return; } if ((e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') && UI.dlgOpen()) UI.dlgNext(); if (e.code === 'Escape') UI.closeTop(); return; }
@@ -193,17 +193,33 @@ function updTraffic(c, dt) {
   coastPush(c, 40);
 }
 const CI = { l: 0, r: 0, gas: 0, brk: 0, hb: 0, nit: 0 };   // экранные кнопки машины
-(function () { const map = { cL: 'l', cR: 'r', cGas: 'gas', cBrk: 'brk', cHb: 'hb', cNit: 'nit' };
-  for (const id in map) { const el = document.getElementById(id); if (!el) continue; const off = () => { CI[map[id]] = 0; el.classList.remove('on'); };
-    el.addEventListener('pointerdown', e => { CI[map[id]] = 1; el.classList.add('on'); e.preventDefault(); e.stopPropagation(); try { el.setPointerCapture(e.pointerId); } catch (_) { } });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => el.addEventListener(t, off)); } })();
+(function () { const map = { cL: 'l', cR: 'r', cGas: 'gas', cBrk: 'brk', cHb: 'hb', cNit: 'nit' }, els = [];
+  for (const id in map) { const el = document.getElementById(id); if (el) els.push([el, map[id]]); }
+  const PAD = 14;
+  function scan(e) {            // все касания → кнопки (мультитач, палец может скользить между кнопками)
+    if (!document.body.classList.contains('incar')) return;
+    const on = {}; for (const t of e.touches) for (const [el, k] of els) { const r = el.getBoundingClientRect(); if (t.clientX > r.left - PAD && t.clientX < r.right + PAD && t.clientY > r.top - PAD && t.clientY < r.bottom + PAD) on[k] = 1; }
+    for (const [el, k] of els) { CI[k] = on[k] ? 1 : 0; el.classList.toggle('on', !!on[k]); }
+  }
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(t => document.addEventListener(t, e => {
+    scan(e); if (e.target.closest && e.target.closest('#carpad') && e.cancelable) e.preventDefault();
+  }, { passive: false, capture: true }));
+  for (const [el] of els) { el.addEventListener('pointerdown', e => e.stopPropagation()); el.addEventListener('contextmenu', e => e.preventDefault()); }
+  window.addEventListener('blur', () => { for (const [el, k] of els) { CI[k] = 0; el.classList.remove('on'); } });
+  // кнопка удара
+  const bp = document.getElementById('bPunch'); if (bp) {
+    const set = v => { IN.btn = v; bp.classList.toggle('on', !!v); };
+    bp.addEventListener('pointerdown', e => { set(1); e.preventDefault(); e.stopPropagation(); try { bp.setPointerCapture(e.pointerId); } catch (_) { } });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => bp.addEventListener(t, () => set(0)));
+    bp.addEventListener('contextmenu', e => e.preventDefault()); }
+})();
 function updPlayerCar(c, dt) {
   // W/S/A/D или стрелки, Shift — ручник, Пробел — нитро; на телефоне — экранные кнопки
   const K = keys, sp = c.sp;
   const gas = !!(K.KeyW || K.ArrowUp || CI.gas), back = !!(K.KeyS || K.ArrowDown || CI.brk);
   const stIn = ((K.KeyD || K.ArrowRight || CI.r) ? 1 : 0) - ((K.KeyA || K.ArrowLeft || CI.l) ? 1 : 0);
   const hb = !!(K.ShiftLeft || K.ShiftRight || CI.hb), nitWant = !!(K.Space || CI.nit);
-  c.str = (c.str || 0) + (stIn - (c.str || 0)) * Math.min(1, dt * 9); c.vl = c.vl || 0; if (c.nit === undefined) c.nit = 1;
+  c.str = (c.str || 0) + (stIn - (c.str || 0)) * Math.min(1, dt * 16); c.vl = c.vl || 0; if (c.nit === undefined) c.nit = 1;
   const nitOn = nitWant && c.nit > 0.04 && c.speed > 40;
   c.nit = nitOn ? Math.max(0, c.nit - dt * 0.4) : Math.min(1, c.nit + dt * 0.1); c.nitOn = nitOn; c.brkOn = false;
   const maxv = sp.max * (nitOn ? 1.5 : 1), acc = sp.acc * (nitOn ? 2.4 : 1); let vf = c.speed;
@@ -211,7 +227,7 @@ function updPlayerCar(c, dt) {
   else if (back) { if (vf > 5) { vf -= Math.min(vf, 1000 * dt); c.brkOn = true; } else vf += clamp(-sp.max * 0.45 - vf, -sp.acc * 0.8 * dt, sp.acc * 0.8 * dt); }
   else if (gas) { const a = vf < -5 ? acc * 2.2 : acc; vf += clamp(maxv - vf, -a * dt, a * dt); }
   else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 260 * dt);
-  const fast = 1 - 0.4 * clamp(Math.abs(vf) / sp.max, 0, 1), yaw = c.str * sp.turn * clamp(vf / 140, -1, 1) * fast * (hb ? 1.6 : 1) * dt;
+  const fast = 1 - 0.25 * clamp(Math.abs(vf) / sp.max, 0, 1), yaw = c.str * sp.turn * 1.45 * clamp(vf / 60, -1, 1) * fast * (hb ? 1.6 : 1) * dt;
   c.ang += yaw;
   const cs = Math.cos(yaw), sn = Math.sin(yaw), vf2 = vf * cs + c.vl * sn; let vl = -vf * sn + c.vl * cs;      // мировая скорость сохраняется → занос
   vl *= Math.exp(-(hb ? 1.3 : 6.5) * dt); c.speed = vf2; c.vl = vl;
@@ -382,13 +398,14 @@ function aimWorld() {
   const sp = IN.aim || (IN.mouseDown || Object.keys(IN).length && IN.mouse ? IN.mouse : null); if (!sp) return null;
   const z = G.zoom; return { x: (sp.x - VW / 2) / z + G.cam.x, y: (sp.y - VH / 2) / z + G.cam.y };
 }
-function firing() { return !!IN.aim || IN.mouseDown || (keys.Space && !P.car); }
+function firing() { return !!IN.aim || IN.mouseDown || (IN.btn && S.cur === 'fist' && !P.car) || (keys.Space && !P.car); }
 function tryShoot(dt) {
   P.fireT -= dt; if (!firing() || P.fireT > 0) return;
   let aw = IN.aim || IN.mouseDown ? aimWorld() : null;
   if (!aw) { // клавиша Space — стрелять в сторону взгляда / мыши
     const m = aimWorld(); aw = m || { x: P.x + P.face * 100, y: P.y - 30 };
   }
+  if (IN.btn && !IN.aim && !IN.mouseDown) { let best = 90, tp = null; for (const p of (SC ? SC.npcs : G.peds)) { if (!p.alive) continue; const d = dist(p.x, p.y - 30, P.x, P.y - 32); if (d < best) { best = d; tp = p; } } aw = tp ? { x: tp.x, y: tp.y - 30 } : { x: P.x + P.face * 100, y: P.y - 32 }; }
   const ox = P.car ? P.car.x : P.x, oy = (P.car ? P.car.y : P.y - 32);
   const ang = Math.atan2(aw.y - oy, aw.x - ox); P.face = Math.cos(ang) >= 0 ? 1 : -1; P.shotT = 0.6;
   if (S.cur === 'fist') {
@@ -491,6 +508,7 @@ function update(dt) {
   for (let i = G.fx.length - 1; i >= 0; i--) { G.fx[i].t += dt; if (G.fx[i].t > 0.5) G.fx.splice(i, 1); }
   if (S.wanted > 0) { const hidden = !!SC || (P.car && !G.peds.some(p => p.cop && p.alive && dist(p.x, p.y, P.x, P.y) < 350)); const seen = G.peds.some(p => p.cop && p.alive && dist(p.x, p.y, P.x, P.y) < 420);
     if ((hidden && T - (G.lastCrime || 0) > 4) || (!seen && T - (G.lastCrime || 0) > 10)) { S.wanted = Math.max(0, S.wanted - dt / (SC ? 3 : 6)); if (S.wanted === 0) { G.peds = G.peds.filter(p => !p.cop); G.alarmed = false; toast('Розыск снят'); } } }
+  { const pb = document.getElementById('bPunch'); if (pb) pb.classList.toggle('hidden', !(S.cur === 'fist' && !P.car)); }
   UI.tick(dt);
   if (T - G.lastSave > 8) { G.lastSave = T; saveGame(); }
 }
