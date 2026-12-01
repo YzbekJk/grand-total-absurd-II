@@ -140,3 +140,20 @@ button{font:inherit;color:#fff;cursor:pointer}
 .slbig{text-align:center;font-size:26px;font-weight:800;color:#ffe45e}
 
 #vig{position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,20,.38) 130%)}
+
+/* управление в машине (как в референсе): руль-стрелки слева, газ/тормоз/ручник/нитро справа */
+#carpad{display:none;position:fixed;inset:0;pointer-events:none;z-index:6}
+body.incar #carpad{display:block}
+body.incar #carpad.hidden{display:block!important}
+@media (pointer:fine){body.incar #carpad{display:none}}
+.cb{pointer-events:auto;position:absolute;border:3px solid #fff;color:#fff;font-weight:800;font-size:12px;line-height:1.1;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:0 3px 10px #0008;touch-action:none}
+.cb.arrow{width:78px;height:78px;border-radius:20px;font-size:30px;background:#3a4a6acc;bottom:calc(24px + env(safe-area-inset-bottom))}
+#cL{left:max(14px,env(safe-area-inset-left))}#cR{left:calc(max(14px,env(safe-area-inset-left)) + 90px)}
+.cb.tall{width:80px;height:112px;border-radius:20px;bottom:calc(24px + env(safe-area-inset-bottom));font-size:14px}
+#cGas{right:max(14px,env(safe-area-inset-right));background:#1f9d55cc}#cBrk{right:calc(max(14px,env(safe-area-inset-right)) + 92px);background:#c4122fcc}
+.cb.round{width:66px;height:66px;border-radius:50%;bottom:calc(150px + env(safe-area-inset-bottom))}
+#cNit{right:max(14px,env(safe-area-inset-right));background:#2f6fd0cc}#cHb{right:calc(max(14px,env(safe-area-inset-right)) + 92px);background:#c8901acc}
+.cb.on{filter:brightness(1.5);transform:scale(.94)}
+body.incar #bWeap{display:none}
+body.incar #bAct{right:auto;left:50%;margin-left:-62px;width:124px;height:46px;border-radius:23px;bottom:calc(14px + env(safe-area-inset-bottom));font-size:16px}
+.tri{display:block;width:0;height:0;border-style:solid}.tri.l{border-width:15px 24px 15px 0;border-color:transparent #fff transparent transparent;margin-right:4px}.tri.r{border-width:15px 0 15px 24px;border-color:transparent transparent transparent #fff;margin-left:4px}

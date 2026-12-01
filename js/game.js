@@ -76,7 +76,7 @@ cv.addEventListener('pointerdown', e => {
   if (UI.anyOpen() || !G.running) { if (UI.dlgOpen()) UI.dlgNext(); return; }
   cv.setPointerCapture(e.pointerId);
   if (e.pointerType === 'mouse') { IN.mouseDown = e.button === 0; IN.mouse = { x: e.clientX, y: e.clientY }; return; }
-  if (IN.joyId === null && e.clientX < VW * 0.45 && e.clientY > VH * 0.35) { IN.joyId = e.pointerId; IN.joyBase = { x: e.clientX, y: e.clientY }; IN.joyKnob = { x: e.clientX, y: e.clientY }; IN.jx = IN.jy = 0; }
+  if (IN.joyId === null && !P.car && e.clientX < VW * 0.45 && e.clientY > VH * 0.35) { IN.joyId = e.pointerId; IN.joyBase = { x: e.clientX, y: e.clientY }; IN.joyKnob = { x: e.clientX, y: e.clientY }; IN.jx = IN.jy = 0; }
   else if (IN.aimId === null) { IN.aimId = e.pointerId; IN.aim = { x: e.clientX, y: e.clientY }; }
 });
 cv.addEventListener('pointermove', e => {
@@ -191,18 +191,31 @@ function updTraffic(c, dt) {
   }
   if (c.x < ISL.x0 + 50 || c.x > ISL.x1 - 50 || c.y < ISL.y0 + 50 || c.y > ISL.y1 - 50) { a.dir = (a.dir + 2) % 4; c.x = clamp(c.x, ISL.x0 + 52, ISL.x1 - 52); c.y = clamp(c.y, ISL.y0 + 52, ISL.y1 - 52); }
 }
+const CI = { l: 0, r: 0, gas: 0, brk: 0, hb: 0, nit: 0 };   // экранные кнопки машины
+(function () { const map = { cL: 'l', cR: 'r', cGas: 'gas', cBrk: 'brk', cHb: 'hb', cNit: 'nit' };
+  for (const id in map) { const el = document.getElementById(id); if (!el) continue; const off = () => { CI[map[id]] = 0; el.classList.remove('on'); };
+    el.addEventListener('pointerdown', e => { CI[map[id]] = 1; el.classList.add('on'); e.preventDefault(); e.stopPropagation(); try { el.setPointerCapture(e.pointerId); } catch (_) { } });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => el.addEventListener(t, off)); } })();
 function updPlayerCar(c, dt) {
-  // управление относительно машины: вверх/W — газ, вниз/S — тормоз и задний ход, влево-вправо — руль, Shift — ручник
-  const mv = moveVec(); const dz = v => Math.abs(v) < 0.18 ? 0 : v;
-  const thr = clamp(-dz(mv.y) * (mv.m > 0 ? 1 : 0), -1, 1), steer = clamp(dz(mv.x) * 1.25, -1, 1), brake = !!(keys.ShiftLeft || keys.ShiftRight);
-  const sp = c.sp;
-  if (brake) c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 900 * dt);
-  else if (thr > 0) { const acc = c.speed < -5 ? sp.acc * 2.2 : sp.acc; c.speed += clamp(thr * sp.max - c.speed, -acc * dt, acc * dt); }
-  else if (thr < 0) { const acc = c.speed > 5 ? sp.acc * 2.4 : sp.acc * 0.8; c.speed += clamp(thr * sp.max * 0.45 - c.speed, -acc * dt, acc * dt); }
-  else c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 260 * dt);
-  const grip = clamp(c.speed / 140, -1, 1), fast = 1 - 0.4 * clamp(Math.abs(c.speed) / sp.max, 0, 1);   // на скорости руль чуть тупее
-  c.ang += steer * sp.turn * dt * grip * fast * (brake && Math.abs(c.speed) > 100 ? 1.5 : 1);
-  c.x += Math.cos(c.ang) * c.speed * dt; c.y += Math.sin(c.ang) * c.speed * dt;
+  // W/S/A/D или стрелки, Shift — ручник, Пробел — нитро; на телефоне — экранные кнопки
+  const K = keys, sp = c.sp;
+  const gas = !!(K.KeyW || K.ArrowUp || CI.gas), back = !!(K.KeyS || K.ArrowDown || CI.brk);
+  const stIn = ((K.KeyD || K.ArrowRight || CI.r) ? 1 : 0) - ((K.KeyA || K.ArrowLeft || CI.l) ? 1 : 0);
+  const hb = !!(K.ShiftLeft || K.ShiftRight || CI.hb), nitWant = !!(K.Space || CI.nit);
+  c.str = (c.str || 0) + (stIn - (c.str || 0)) * Math.min(1, dt * 9); c.vl = c.vl || 0; if (c.nit === undefined) c.nit = 1;
+  const nitOn = nitWant && c.nit > 0.04 && c.speed > 40;
+  c.nit = nitOn ? Math.max(0, c.nit - dt * 0.4) : Math.min(1, c.nit + dt * 0.1); c.nitOn = nitOn; c.brkOn = false;
+  const maxv = sp.max * (nitOn ? 1.5 : 1), acc = sp.acc * (nitOn ? 2.4 : 1); let vf = c.speed;
+  if (hb) { vf -= Math.sign(vf) * Math.min(Math.abs(vf), 380 * dt); c.brkOn = true; }
+  else if (back) { if (vf > 5) { vf -= Math.min(vf, 1000 * dt); c.brkOn = true; } else vf += clamp(-sp.max * 0.45 - vf, -sp.acc * 0.8 * dt, sp.acc * 0.8 * dt); }
+  else if (gas) { const a = vf < -5 ? acc * 2.2 : acc; vf += clamp(maxv - vf, -a * dt, a * dt); }
+  else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 260 * dt);
+  const fast = 1 - 0.4 * clamp(Math.abs(vf) / sp.max, 0, 1), yaw = c.str * sp.turn * clamp(vf / 140, -1, 1) * fast * (hb ? 1.6 : 1) * dt;
+  c.ang += yaw;
+  const cs = Math.cos(yaw), sn = Math.sin(yaw), vf2 = vf * cs + c.vl * sn; let vl = -vf * sn + c.vl * cs;      // мировая скорость сохраняется → занос
+  vl *= Math.exp(-(hb ? 1.3 : 6.5) * dt); c.speed = vf2; c.vl = vl;
+  const fx = Math.cos(c.ang), fy = Math.sin(c.ang); c.x += (fx * vf2 - fy * vl) * dt; c.y += (fy * vf2 + fx * vl) * dt;
+  carFx(c, dt, hb);
 }
 function carCollide(c, isPlayer) {
   let impact = 0;
@@ -211,7 +224,7 @@ function carCollide(c, isPlayer) {
     const bx = o.x, by = o.y;
     if (collideWorld(o, rad) || false) { c.x += o.x - bx; c.y += o.y - by; impact = Math.max(impact, Math.abs(c.speed)); }
   }
-  if (impact > 0) { if (impact > 180) { c.hp -= (impact - 140) * 0.07; if (isPlayer) { sfx.hit(); P.shake = 0.25; } } c.speed *= -0.25; }
+  if (impact > 0) { if (impact > 180) { c.hp -= (impact - 140) * 0.07; if (isPlayer) { sfx.hit(); P.shake = 0.25; } } c.speed *= -0.25; c.vl = (c.vl || 0) * 0.4; }
   // другие машины
   for (const o of G.cars) {
     if (o === c || o.dead) continue; if (Math.abs(o.x - c.x) > 130 || Math.abs(o.y - c.y) > 130) continue;
@@ -244,12 +257,12 @@ function enterCar(c) {
     const d = c.driver; c.driver = null; c.ai = null; c.speed = 0; crime(1.2);
     const ped = mkPed(d, c.x + Math.cos(c.ang + 1.57) * 50, c.y + Math.sin(c.ang + 1.57) * 50); ped.flee = 8; G.peds.push(ped); say([{ w: d, t: d === 'man' ? 'Эй! Это моя тачка!' : 'Помогите! Угоняют!' }]);
   }
-  P.car = c; c.ai = null; c.parked = false; P.vx = P.vy = 0; toast('🚗 ' + c.name + ' угнан!'); sfx.ok();
+  P.car = c; c.ai = null; c.parked = false; P.vx = P.vy = 0; c.doorT = T; c.vl = 0; c.str = 0; toast('🚗 ' + c.name + ' угнан!'); sfx.ok();
 }
 function exitCar() {
   const c = P.car; if (!c) return;
   for (const s of [1, -1]) { const nx = c.x + Math.cos(c.ang + s * 1.57) * (c.sp.wid / 2 + 26), ny = c.y + Math.sin(c.ang + s * 1.57) * (c.sp.wid / 2 + 26); const t = { x: nx, y: ny }; if (!collideWorld(t, 18) || true) { P.x = nx; P.y = ny; collideWorld(P, 18); break; } }
-  c.speed *= 0.2; P.car = null;
+  c.speed *= 0.2; c.vl = 0; c.str = 0; c.nitOn = false; c.doorT = T; P.car = null;
 }
 
 /* ---------- NPC ---------- */
@@ -368,7 +381,7 @@ function aimWorld() {
   const sp = IN.aim || (IN.mouseDown || Object.keys(IN).length && IN.mouse ? IN.mouse : null); if (!sp) return null;
   const z = G.zoom; return { x: (sp.x - VW / 2) / z + G.cam.x, y: (sp.y - VH / 2) / z + G.cam.y };
 }
-function firing() { return !!IN.aim || IN.mouseDown || keys.Space; }
+function firing() { return !!IN.aim || IN.mouseDown || (keys.Space && !P.car); }
 function tryShoot(dt) {
   P.fireT -= dt; if (!firing() || P.fireT > 0) return;
   let aw = IN.aim || IN.mouseDown ? aimWorld() : null;
@@ -481,6 +494,7 @@ function update(dt) {
   if (T - G.lastSave > 8) { G.lastSave = T; saveGame(); }
 }
 function updateOutdoor(dt, mv) {
+  const inc = !!P.car; if (G._incar !== inc) { G._incar = inc; document.body.classList.toggle('incar', inc); if (!inc) for (const k in CI) CI[k] = 0; }
   // игрок
   if (P.car) {
     const c = P.car; updPlayerCar(c, dt); carCollide(c, true); carHitPeds(c, true);
@@ -522,7 +536,9 @@ function drawWorld() {
   // здания
   for (const b of BUILDINGS) { if (b.x + b.w < L - 40 || b.x > Rr + 40 || b.y + b.h < Tt - 40 || b.y > B + 40) continue; drawBuilding(b); }
   // припаркованные + трафик
+  drawSkids(L, Tt, Rr, B);
   for (const c of G.cars) { if (c.x < L - 120 || c.x > Rr + 120 || c.y < Tt - 120 || c.y > B + 120) continue; drawCar(c); }
+  drawPuffs(L, Tt, Rr, B);
   // персонажи по глубине
   const list = [];
   for (const p of G.peds) if (p.x > L - 80 && p.x < Rr + 80 && p.y > Tt - 80 && p.y < B + 160) list.push({ y: p.y, f: () => drawPed(p) });
@@ -597,7 +613,7 @@ function drawMarkers(L, Tt, Rr, B) {
 function drawJoystick() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (IN.joyBase) { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(IN.joyBase.x, IN.joyBase.y, 58, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(180,107,255,.7)'; ctx.beginPath(); ctx.arc(IN.joyKnob.x, IN.joyKnob.y, 28, 0, 7); ctx.fill(); }
-  else if ('ontouchstart' in window) { ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(95, VH - 110, 54, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(95, VH - 110, 24, 0, 7); ctx.fill(); }
+  else if ('ontouchstart' in window && !P.car) { ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(95, VH - 110, 54, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(95, VH - 110, 24, 0, 7); ctx.fill(); }
   if (IN.aim) { ctx.strokeStyle = '#ff3b6b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(IN.aim.x, IN.aim.y, 18, 0, 7); ctx.moveTo(IN.aim.x - 26, IN.aim.y); ctx.lineTo(IN.aim.x + 26, IN.aim.y); ctx.moveTo(IN.aim.x, IN.aim.y - 26); ctx.lineTo(IN.aim.x, IN.aim.y + 26); ctx.stroke(); }
   else if (!('ontouchstart' in window) && !UI.anyOpen() && G.running) { ctx.strokeStyle = '#ff3b6b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(IN.mouse.x, IN.mouse.y, 12, 0, 7); ctx.moveTo(IN.mouse.x - 18, IN.mouse.y); ctx.lineTo(IN.mouse.x + 18, IN.mouse.y); ctx.moveTo(IN.mouse.x, IN.mouse.y - 18); ctx.lineTo(IN.mouse.x, IN.mouse.y + 18); ctx.stroke(); }
 }
