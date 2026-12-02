@@ -84,10 +84,10 @@ button{font:inherit;color:#fff;cursor:pointer}
 .bigbox p{white-space:pre-line;font-size:17px;line-height:1.35}
 
 /* weapon wheel */
-#wheel{background:#000b;z-index:19}
-#wring{position:relative;width:min(92vw,360px);height:min(92vw,360px);border-radius:50%;background:radial-gradient(circle,#2a0f3d 38%,#2a0f3de0 39%,#0006 70%);border:4px solid #b46bff;box-shadow:0 0 40px #b46bff88}
-#wcenter{position:absolute;left:50%;top:50%;width:34%;height:34%;transform:translate(-50%,-50%);border-radius:50%;background:#140822;border:3px solid #fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px;line-height:1.15}
-#wcenter b{font-size:15px;color:#ffe45e}#wcenter small{font-size:12px;opacity:.8}
+#wheel,#ewheel{background:#000b;z-index:19}
+#wring,#ering{position:relative;width:min(92vw,360px);height:min(92vw,360px);border-radius:50%;background:radial-gradient(circle,#2a0f3d 38%,#2a0f3de0 39%,#0006 70%);border:4px solid #b46bff;box-shadow:0 0 40px #b46bff88}
+#wcenter,#ecenter{position:absolute;left:50%;top:50%;width:34%;height:34%;transform:translate(-50%,-50%);border-radius:50%;background:#140822;border:3px solid #fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px;line-height:1.15}
+#wcenter b,#ecenter b{font-size:15px;color:#ffe45e}#wcenter small,#ecenter small{font-size:12px;opacity:.8}
 .wslot{position:absolute;width:23%;height:23%;transform:translate(-50%,-50%);border-radius:50%;border:3px solid #fff;background:#5a3d8f;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:clamp(22px,7vw,30px);padding:0}
 .wslot small{font-size:11px;font-weight:700;margin-top:-2px}
 .wslot.sel{background:#1f9d55;box-shadow:0 0 18px #6dff9c}
@@ -161,3 +161,5 @@ body.incar #bAct{right:auto;left:50%;margin-left:-62px;width:124px;height:46px;b
 #bPunch{right:max(108px,calc(env(safe-area-inset-right) + 108px));bottom:calc(100px + env(safe-area-inset-bottom));width:66px;height:66px;background:#d03a2acc;font-size:30px;touch-action:none}
 #bPunch.on{filter:brightness(1.4);transform:scale(.92)}
 @media (pointer:fine){#bPunch{display:none}}
+#bEmo{right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 168px)}
+body.incar #bEmo{display:none}

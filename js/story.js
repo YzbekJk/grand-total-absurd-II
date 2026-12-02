@@ -8,7 +8,7 @@ const WHO = { hero: 'Ты', grandma: 'Бабушка', man: 'Прохожий', 
 let dlg = null, bigCb = null;
 function setT(id, v) { const e = $(id); if (e._v !== v) { e._v = v; e.textContent = v; } }
 const UI = {
-  anyOpen() { return dlg !== null || !$('title').classList.contains('hidden') || ['phone', 'shop', 'mapwrap', 'menu', 'cut', 'big', 'wheel'].some(i => !$(i).classList.contains('hidden')); },
+  anyOpen() { return dlg !== null || !$('title').classList.contains('hidden') || ['phone', 'shop', 'mapwrap', 'menu', 'cut', 'big', 'wheel', 'ewheel'].some(i => !$(i).classList.contains('hidden')); },
   dlgOpen() { return dlg !== null; },
   say(lines, done) { dlg = { lines, i: 0, done }; this.dlgShow(); },
   dlgShow() {
@@ -18,7 +18,7 @@ const UI = {
   },
   dlgNext() { if (!dlg) return; dlg.i++; if (dlg.i >= dlg.lines.length) { const d = dlg.done; dlg = null; $('dlg').classList.add('hidden'); if (d) d(); } else this.dlgShow(); },
   big(t, p, ok) { $('bigT').textContent = t; $('bigP').textContent = p; bigCb = ok || null; $('big').classList.remove('hidden'); },
-  closeTop() { for (const i of ['wheel', 'phone', 'shop', 'mapwrap', 'menu']) if (!$(i).classList.contains('hidden')) { $(i).classList.add('hidden'); return; } },
+  closeTop() { for (const i of ['ewheel', 'wheel', 'phone', 'shop', 'mapwrap', 'menu']) if (!$(i).classList.contains('hidden')) { $(i).classList.add('hidden'); return; } },
   hud() {
     setT('cash', '💵 ' + S.cash + ' ₽'); setT('acct', '🏦 ' + S.bank + ' ₽');
     $('hpfill').style.width = clamp(S.hp, 0, 100) + '%'; setT('hptxt', Math.max(0, Math.round(S.hp)));

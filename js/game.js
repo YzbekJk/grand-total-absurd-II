@@ -586,7 +586,7 @@ function heroFrame() {
 function drawHero(x, y, face) {
   shadow(x, y, 26, 8); const bob = P.moving ? Math.abs(Math.sin(T * 12)) * 4 : 0;
   ctx.save(); if (P.hitT > 0) ctx.globalAlpha = 0.6;
-  spr(heroFrame(), x, y - bob, 82, face < 0); ctx.restore();
+  if (!drawEmote(x, y, face)) spr(heroFrame(), x, y - bob, 82, face < 0); ctx.restore();
   if (S.cur !== 'fist' && P.shotT > 0 || (S.cur !== 'fist' && !SC)) { const aw = aimWorld(); let a = (IN.aim || IN.mouseDown) && aw ? Math.atan2(aw.y - (y - 30), aw.x - x) : (face > 0 ? 0 : Math.PI); if (S.cur !== 'fist') { ctx.save(); ctx.translate(x, y - 28); ctx.rotate(a); ctx.fillStyle = '#222'; ctx.fillRect(10, -3, S.cur === 'pistol' ? 16 : 28, 6); ctx.restore(); } }
   if (S.hasBox && !SC) { ctx.fillStyle = '#c99a5b'; ctx.fillRect(x - 16, y - 40, 32, 24); ctx.strokeStyle = '#7b5a2c'; ctx.lineWidth = 2; ctx.strokeRect(x - 16, y - 40, 32, 24); ctx.fillStyle = '#e8d3a8'; ctx.fillRect(x - 3, y - 40, 6, 24); }
 }

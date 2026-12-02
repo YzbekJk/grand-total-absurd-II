@@ -208,3 +208,48 @@
     stopApp = () => { alive = false; clearInterval(iv); };
   }
 })();
+
+
+/* ---------- колесо эмоций ---------- */
+const EMOTES = [
+  { n: 'Спокойно', e: '🙌', h: 66, meta: { n: 76, fw: 381, fh: 240, cols: 8, fps: 12 } },
+  { n: 'Танцы', e: '🕺', h: 104, meta: { n: 92, fw: 169, fh: 240, cols: 8, fps: 12 } },
+  { n: 'Лихой', e: '😄', h: 104, meta: { n: 92, fw: 110, fh: 240, cols: 8, fps: 12 } },
+  { n: 'Мини-босс', e: '🧍', h: 98, meta: { n: 78, fw: 114, fh: 240, cols: 8, fps: 12 } },
+];
+const EM = { id: -1, t0: 0, img: [], aud: [] };
+function emoteStop() { if (EM.id >= 0 && EM.aud[EM.id]) { try { EM.aud[EM.id].pause(); } catch (e) { } } EM.id = -1; }
+function emoteStart(i) {
+  emoteStop(); if (P.car) return;
+  if (!EM.img[i]) { EM.img[i] = new Image(); EM.img[i].src = 'assets/emotes/e' + i + '.webp'; }
+  if (!EM.aud[i]) { try { EM.aud[i] = new Audio('assets/emotes/e' + i + '.m4a'); EM.aud[i].volume = 0.85; } catch (e) { } }
+  EM.id = i; EM.t0 = T; EM.wait = 0;
+  if (S.sound !== false && EM.aud[i]) { try { EM.aud[i].currentTime = 0; const pr = EM.aud[i].play(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
+}
+function drawEmote(x, y, face) {
+  if (EM.id < 0) return false;
+  const e = EMOTES[EM.id], m = e.meta, img = EM.img[EM.id];
+  if (P.moving || P.car || P.hitT > 0 || T - EM.t0 > m.n / m.fps + 0.05) { emoteStop(); return false; }
+  if (!img || !img.complete || !img.naturalWidth) return false;
+  const k = Math.min(m.n - 1, Math.floor((T - EM.t0) * m.fps)), sx = (k % m.cols) * m.fw, sy = Math.floor(k / m.cols) * m.fh, dh = e.h, dw = dh * m.fw / m.fh;
+  ctx.drawImage(img, sx, sy, m.fw, m.fh, x - dw / 2, y + 6 - dh, dw, dh);
+  return true;
+}
+function buildEWheel() {
+  const ring = $('ering'); ring.querySelectorAll('.wslot').forEach(n => n.remove());
+  const info = (t, s) => { $('ename').textContent = t; $('esub').textContent = s || ''; };
+  info('Эмоции', 'Выбери');
+  EMOTES.forEach((em, i) => {
+    const a = -Math.PI / 2 + i * Math.PI * 2 / EMOTES.length, b = document.createElement('button');
+    b.className = 'wslot'; b.style.left = (50 + Math.cos(a) * 36) + '%'; b.style.top = (50 + Math.sin(a) * 36) + '%'; b.style.width = b.style.height = '27%';
+    b.innerHTML = em.e + '<small>' + em.n + '</small>';
+    b.onclick = () => { if (P.car) { info('В машине нельзя', ''); return; } $('ewheel').classList.add('hidden'); emoteStart(i); };
+    b.onmouseenter = () => info(em.n, '');
+    ring.appendChild(b);
+  });
+}
+function openEWheel() { if (UI.anyOpen()) return; buildEWheel(); $('ewheel').classList.remove('hidden'); }
+$('bEmo').onclick = () => openEWheel();
+$('ewheel').addEventListener('pointerdown', e => { if (e.target === $('ewheel')) $('ewheel').classList.add('hidden'); });
+$('ecenter').onclick = () => $('ewheel').classList.add('hidden');
+window.addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat) { if (!$('ewheel').classList.contains('hidden')) $('ewheel').classList.add('hidden'); else openEWheel(); } });
