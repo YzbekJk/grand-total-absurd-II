@@ -275,7 +275,7 @@ function makeHome(b) {
   const gran = { kind: 'grandma', x: 252, y: 108, alive: true, hp: 99, face: 1, static: true, role: 'granny', vx: 0, vy: 0, bubT: 0, shotT: 0, invul: true }; sc.npcs.push(gran);
   const cat = mkPed('cat', 420, 250); cat.role = 'cat'; sc.npcs.push(cat);
   addItem(sc, 252, 130, 80, 'Поговорить с бабушкой', () => grannyTalk());
-  addItem(sc, 84, 215, 70, 'Поспать до утра 🛏', () => { UI.big('💤 Сон', 'Ты поспал до утра. HP восстановлено.', () => { skipToMorning(); toast(clockStr()); }); });
+  addItem(sc, 84, 215, 70, 'Поспать до утра 🛏', () => { UI.big('💤 Сон', S.q === 'meet' ? 'Ты проспал до 13:00. HP восстановлено. Скоро встреча!' : 'Ты поспал до утра. HP восстановлено.', () => { skipToMorning(); toast(clockStr()); }); });
   addItem(sc, 305, 330, 80, () => S.q === 'open_box' ? 'Открыть коробку 📦' : 'Стол', () => {
     if (S.q === 'open_box') { S.hasBox = false; S.noteSeen = true; UI.big('📦 В коробке лежал номер', '43-43-43\nЗвони если нету денег.', () => { setQuest('call'); toast('Номер сохранён в телефоне 📱'); }); }
     else toast('На столе лежит клеёнка и тарелка с семечками.');
@@ -432,7 +432,7 @@ function drawInterior() {
   const list = SC.npcs.map(n => ({ y: n.y, f: () => drawPed(n.guardTag ? Object.assign(n, { guard: true }) : n) })); list.push({ y: P.y, f: () => drawHero(P.x, P.y, P.face) }); list.sort((a, b) => a.y - b.y); list.forEach(o => o.f());
   for (const d of G.drops) { if (!d.inside) continue; drawIcon(ctx, 'cash', d.x, d.y - 8, 26); }
   ctx.strokeStyle = '#ffe45e'; ctx.lineWidth = 3; for (const b of G.bullets) { ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.025, b.y - b.vy * 0.025); ctx.stroke(); }
-  drawFx();
+  drawFx(); drawNavInterior();
   for (const it of SC.items) { if (it.cond && !it.cond()) continue; const ix = it.follow ? it.follow.x : it.x, iy = it.follow ? it.follow.y : it.y; if (dist(P.x, P.y, ix, iy) < it.r) { ctx.fillStyle = 'rgba(255,228,94,.9)'; ctx.beginPath(); ctx.arc(ix, iy - 8, 6 + Math.sin(T * 8) * 1.5, 0, 7); ctx.fill(); } }
 }
 
@@ -542,4 +542,49 @@ function drawDecoTex(d) {
     ctx.fillStyle = '#f1e9d0'; ctx.fillRect(d.x + d.w / 2 - 22, d.y + d.h - 17, 44, 14); ctx.fillStyle = '#222'; ctx.font = '700 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lab, d.x + d.w / 2, d.y + d.h - 10); ctx.textBaseline = 'alphabetic'; return true;
   }
   return false;
+}
+
+
+/* ---------- навигатор в помещениях ---------- */
+function navInterior() {
+  const sc = SC, b = sc && sc.b, q = S.q; if (!sc) return null;
+  if (sc.kind === 'home') { if (q === 'start') return { x: 252, y: 142, t: 'Бабушка' }; if (q === 'open_box' && S.hasBox) return { x: 305, y: 338, t: 'Стол' }; }
+  if (b && b.kind === 'pvz') { if (q === 'job') return { x: 320, y: 192, t: 'Менеджер' }; if (q === 'steal' && !S.hasBox) return { x: 112, y: 100, t: 'Коробки на стеллаже' }; }
+  if (sc.kind === 'podyezd' && b && b.mission && q === 'deliver') { if (sc.floorN === 1) return { x: 720, y: 190, t: 'Лестница ↑' }; if (sc.floorN === 2) return { x: 550, y: 98, t: 'Кв. 333' }; }
+  if (sc.exit) return { x: sc.exit.x, y: sc.exit.y - 26, t: 'Выход' };
+  if (sc.kind === 'podyezd') return sc.floorN === 1 ? { x: 40, y: 190, t: 'Выход' } : { x: 40, y: 190, t: 'Спуститься ↓' };
+  return null;
+}
+const NAV = { path: null, key: '', t: -9 };
+function navPath(tx, ty) {   // поиск пути по сетке, обходя мебель
+  const C = 16, W = Math.ceil(SC.w / C), H = Math.ceil(SC.h / C), R = 15, blk = new Uint8Array(W * H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = i * C + C / 2, y = j * C + C / 2; let bl = x < R + 6 || y < SC.top + R || x > SC.w - R - 6 || y > SC.h - R - 6; if (!bl) for (const s of SC.solids) if (s.block !== false && x > s.x - R && x < s.x + s.w + R && y > s.y - R && y < s.y + s.h + R) { bl = true; break; } blk[j * W + i] = bl ? 1 : 0; }
+  const si = clamp(Math.floor(P.x / C), 0, W - 1), sj = clamp(Math.floor(P.y / C), 0, H - 1);
+  const near = (i, j) => { if (!blk[j * W + i]) return [i, j]; for (let r = 1; r < 8; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < W && b < H && !blk[b * W + a]) return [a, b]; } return [i, j]; };
+  const [gi, gj] = near(clamp(Math.floor(tx / C), 0, W - 1), clamp(Math.floor(ty / C), 0, H - 1)), [ai, aj] = near(si, sj);
+  const prev = new Int32Array(W * H).fill(-2), q = [aj * W + ai]; prev[q[0]] = -1;
+  for (let h = 0; h < q.length; h++) { const cur = q[h], ci = cur % W, cj = (cur / W) | 0; if (ci === gi && cj === gj) break;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const a = ci + di, b = cj + dj; if (a < 0 || b < 0 || a >= W || b >= H) continue; const n = b * W + a; if (prev[n] !== -2 || blk[n]) continue; if (di && dj && (blk[cj * W + a] || blk[b * W + ci])) continue; prev[n] = cur; q.push(n); } }
+  const gk = gj * W + gi; if (prev[gk] === -2) return [{ x: P.x, y: P.y }, { x: tx, y: ty }];
+  const pts = []; for (let n = gk; n !== -1; n = prev[n]) pts.push({ x: (n % W) * C + C / 2, y: ((n / W) | 0) * C + C / 2 }); pts.reverse();
+  // упрощение: убираем лишние точки на прямых
+  const out = [{ x: P.x, y: P.y }]; for (let i = 1; i < pts.length - 1; i++) { const a = pts[i - 1], b = pts[i], c = pts[i + 1]; if ((b.x - a.x) * (c.y - b.y) !== (b.y - a.y) * (c.x - b.x)) out.push(b); } out.push({ x: tx, y: ty }); return out;
+}
+function drawNavInterior() {
+  const t = navInterior(); if (!t || UI.anyOpen()) return;
+  const key = SC.title + '|' + t.x + '|' + t.y; if (key !== NAV.key || T - NAV.t > 0.25) { NAV.key = key; NAV.t = T; NAV.path = navPath(t.x, t.y); }
+  const pts = NAV.path; if (!pts || pts.length < 2) return; pts[0] = { x: P.x, y: P.y };
+  const d0 = dist(P.x, P.y, t.x, t.y);
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (d0 > 30) {
+    const trace = () => { ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y - 4); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); };
+    ctx.strokeStyle = 'rgba(40,200,255,.25)'; ctx.lineWidth = 12; trace(); ctx.stroke();
+    ctx.setLineDash([16, 12]); ctx.lineDashOffset = -T * 46; ctx.strokeStyle = '#7fe8ff'; ctx.lineWidth = 4; trace(); ctx.stroke(); ctx.setLineDash([]);
+    // стрелки вдоль пути
+    let acc = 0, want = (T * 60) % 70; ctx.fillStyle = '#fff';
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 1) continue; const ang = Math.atan2(b.y - a.y, b.x - a.x); while (want < acc + L) { const k = (want - acc) / L, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k; if (dist(x, y, P.x, P.y) > 34 && dist(x, y, t.x, t.y) > 30) { ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-5, -6); ctx.lineTo(-2, 0); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fill(); ctx.restore(); } want += 70; } acc += L; }
+  }
+  const pulse = 1 + Math.sin(T * 5) * 0.15; ctx.strokeStyle = '#7fe8ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(t.x, t.y, 20 * pulse, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(127,232,255,.25)'; ctx.fill();
+  ctx.font = '700 12px system-ui'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 4; const lab = '📍 ' + t.t + (d0 > 40 ? ' · ' + Math.round(d0 / 10) + ' м' : ''); ctx.strokeText(lab, t.x, t.y - 28); ctx.fillStyle = '#fff'; ctx.fillText(lab, t.x, t.y - 28);
+  ctx.restore();
 }

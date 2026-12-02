@@ -460,7 +460,7 @@ function advanceTime(dtReal) {
   S.tmin += dtReal / 0.6;
   if (S.tmin >= 1440) { S.tmin -= 1440; S.day++; G.alarmed = false; }
 }
-function skipToMorning() { S.day++; S.tmin = 8 * 60; S.hp = 100; UI.hud(); }
+function skipToMorning() { S.day++; S.tmin = (S.q === 'meet' ? 13 * 60 : 8 * 60); S.hp = 100; UI.hud(); }
 function clockStr() { const m = Math.floor(S.tmin), h = Math.floor(m / 60), mm = m % 60; return 'День ' + S.day + ' · ' + String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); }
 
 function robPed(p) {
