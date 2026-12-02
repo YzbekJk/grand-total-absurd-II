@@ -554,11 +554,11 @@ function drawWorld() {
   G._tx = (VW / 2 - cx * z + sx) * DPR; G._ty = (VH / 2 - cy * z + sy) * DPR;
   drawGround(L, Tt, Rr, B);
   // здания
-  for (const b of BUILDINGS) { if (b.x + b.w < L - 40 || b.x > Rr + 40 || b.y + b.h < Tt - 40 || b.y > B + 40) continue; drawBuilding(b); }
   // припаркованные + трафик
   drawSkids(L, Tt, Rr, B);
   for (const c of G.cars) { if (c.x < L - 120 || c.x > Rr + 120 || c.y < Tt - 120 || c.y > B + 120) continue; drawCar(c); }
   drawPuffs(L, Tt, Rr, B);
+  for (const b of BUILDINGS) { if (b.x + b.w < L - 80 || b.x > Rr + 80 || b.y + b.h < Tt - 80 || b.y > B + 80) continue; drawBuilding3D(b); drawBuilding(b); }
   // персонажи по глубине
   const list = [];
   for (const p of G.peds) if (p.x > L - 80 && p.x < Rr + 80 && p.y > Tt - 80 && p.y < B + 160) list.push({ y: p.y, f: () => drawPed(p) });

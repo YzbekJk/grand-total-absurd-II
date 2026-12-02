@@ -103,7 +103,7 @@ function getChunk(ix, iy, make) {
   x.translate(-(ix * CH - CHM), -(iy * CH - CHM));
   groundStatic(x, ix * CH - CHM, iy * CH - CHM, ix * CH + CH + CHM, iy * CH + CH + CHM);
   const cx0 = ix * CH - CHM, cy0 = iy * CH - CHM, cx1 = cx0 + CH + CHM * 2, cy1 = cy0 + CH + CHM * 2;
-  for (const b of BUILDINGS) { if (b.x + b.w + BPAD < cx0 || b.x - BPAD > cx1 || b.y + b.h + BPAD < cy0 || b.y - BPAD > cy1) continue; x.drawImage(bldCanvas(b), b.x - BPAD, b.y - BPAD, b.w + BPAD * 2, b.h + BPAD * 2); }
+  for (const b of BUILDINGS) { const sh = bHeight(b) * 0.55; if (b.x + b.w + sh + 20 < cx0 || b.x - 20 > cx1 || b.y + b.h + sh + 20 < cy0 || b.y - 20 > cy1) continue; bldShadow(x, b); }
   GFX.chunks.set(key, c); if (GFX.chunks.size > CHMAX) GFX.chunks.delete(GFX.chunks.keys().next().value);
   return c;
 }
@@ -129,14 +129,9 @@ const BSC = 1.25, BPAD = 26;
 function shade(hex, k) { const n = parseInt(hex.slice(1), 16); const f = v => Math.max(0, Math.min(255, Math.round(v * k))); return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')'; }
 function winLit(b, i) { return ((b.id * 7 + i * 13) % 5) < 3; }
 function buildCache(b) {
-  const k = KIND[b.kind], w = b.w, h = b.h, wallH = 30;
+  const k = KIND[b.kind], w = b.w, h = b.h, wallH = 0;
   const cv = document.createElement('canvas'); cv.width = Math.ceil((w + BPAD * 2) * BSC); cv.height = Math.ceil((h + BPAD * 2) * BSC); const c = cv.getContext('2d');
   c.scale(BSC, BSC); c.translate(BPAD, BPAD);
-  // тень (мягкая, из двух слоёв)
-  c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(6, 8, w + 14, h + 16); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(10, 12, w + 4, h + 6);
-  // фасад
-  let g = c.createLinearGradient(0, h - wallH, 0, h); g.addColorStop(0, shade(k.wall, 1.12)); g.addColorStop(1, shade(k.wall, 0.82)); c.fillStyle = g; c.fillRect(0, h - wallH, w, wallH);
-  for (let wx = 14; wx < w - 24; wx += 36) { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(wx - 2, h - wallH + 6, 22, 18); const gg = c.createLinearGradient(0, h - wallH + 8, 0, h - wallH + 22); gg.addColorStop(0, '#cfe8ff'); gg.addColorStop(1, '#7fb0d8'); c.fillStyle = gg; c.fillRect(wx, h - wallH + 8, 18, 14); c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(wx, h - wallH + 8, 18, 2); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(wx + 8.5, h - wallH + 8, 1, 14); }
   // крыша
   const rh = h - wallH; g = c.createLinearGradient(0, 0, w, rh); g.addColorStop(0, shade(k.roof, 1.1)); g.addColorStop(1, shade(k.roof, 0.9)); c.fillStyle = g; c.fillRect(0, 0, w, rh);
   if (b.kind === 'hrush') {
@@ -178,6 +173,52 @@ function buildCache(b) {
   return cv;
 }
 function bldCanvas(b) { let cv = GFX.bcache.get(b.id); if (!cv || cv.noLogoYet && IMG.sber && IMG.sber.width) { cv = buildCache(b); GFX.bcache.set(b.id, cv); } return cv; }
+
+/* ---------- 2.5D: высота зданий, тени, стены с параллаксом ---------- */
+const BH = { hrush: 120, house: 72, shop: 62, cafe: 58, pharm: 62, bank: 84, gun: 62, police: 82, pvz: 66 }, PK = 0.0008;
+function bHeight(b) { if (b.hh === undefined) b.hh = (BH[b.kind] || 70) + (b.kind === 'hrush' ? (b.id % 3) * 22 : (b.id % 3) * 6); return b.hh; }
+function bldShadow(x, b) {
+  const H = bHeight(b), dx = H * 0.32, dy = H * 0.5, X = b.x, Y = b.y, w = b.w, h = b.h;
+  x.fillStyle = 'rgba(10,15,30,.30)'; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + w, Y); x.lineTo(X + w + dx, Y + dy); x.lineTo(X + w + dx, Y + h + dy); x.lineTo(X + dx, Y + h + dy); x.lineTo(X, Y + h); x.closePath(); x.fill();
+  x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(X - 3, Y - 3, w + 6, h + 6);
+}
+function wallTex(b, len, H) {   // прозрачная текстура окон (кэш)
+  b._wt = b._wt || {}; const key = Math.round(len); if (b._wt[key]) return b._wt[key];
+  const cv = document.createElement('canvas'), SC_ = 1.5; cv.width = Math.ceil(len * SC_); cv.height = Math.ceil(H * SC_); const c = cv.getContext('2d'); c.scale(SC_, SC_);
+  const floors = Math.max(1, Math.round(H / 30)), fh = H / floors, shop = b.kind !== 'hrush' && b.kind !== 'house';
+  for (let f = 0; f < floors; f++) {
+    const y0 = f * fh, ground = f === floors - 1;
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, y0, len, 2);
+    if (ground && shop) { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(8, y0 + 6, len - 16, fh - 8); const g = c.createLinearGradient(0, y0 + 8, 0, y0 + fh - 2); g.addColorStop(0, '#d8eeff'); g.addColorStop(1, '#6fa5d0'); c.fillStyle = g; for (let wx = 10; wx < len - 20; wx += 44) c.fillRect(wx, y0 + 8, 40, fh - 12); continue; }
+    for (let wx = 12, i = 0; wx < len - 20; wx += 30, i++) { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(wx - 2, y0 + 5, 18, fh - 10); const g = c.createLinearGradient(0, y0 + 6, 0, y0 + fh - 6); g.addColorStop(0, '#cfe8ff'); g.addColorStop(1, '#7fb0d8'); c.fillStyle = g; c.fillRect(wx, y0 + 7, 14, fh - 14); if ((i + f) % 3 === 0) { c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(wx, y0 + 7, 14, 3); } }
+  }
+  b._wt[key] = cv; return cv;
+}
+function wallPath(A, B_, A2, B2) { ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B_[0], B_[1]); ctx.lineTo(B2[0], B2[1]); ctx.lineTo(A2[0], A2[1]); ctx.closePath(); }
+// видимые стены здания: массив {A,B,A2,B2,len,sh}
+function bWalls(b) {
+  const H = bHeight(b), f = 1 + H * PK, cx = G.cam.x, cy = G.cam.y, x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h;
+  const R = p => [cx + (p[0] - cx) * f, cy + (p[1] - cy) * f];
+  const edges = [[[x0, y1], [x1, y1], 1, 0.0, 0, 1, 0.82], [[x1, y0], [x0, y0], 1, 0, 0, -1, 1.0], [[x1, y1], [x1, y0], 1, 0, 1, 0, 0.7], [[x0, y0], [x0, y1], 1, 0, -1, 0, 0.92]];
+  const out = [];
+  for (const e of edges) { const A = e[0], B_ = e[1], mx = (A[0] + B_[0]) / 2, my = (A[1] + B_[1]) / 2; if (e[4] * (cx - mx) + e[5] * (cy - my) <= 0) continue; out.push({ A, B: B_, A2: R(A), B2: R(B_), len: Math.hypot(B_[0] - A[0], B_[1] - A[1]), sh: e[6] }); }
+  return out;
+}
+function drawBuilding3D(b) {
+  const H = bHeight(b), f = 1 + H * PK, k = KIND[b.kind], cx = G.cam.x, cy = G.cam.y;
+  for (const w of bWalls(b)) {
+    const g = ctx.createLinearGradient(w.A2[0], w.A2[1], w.A[0], w.A[1]); g.addColorStop(0, shade(k.wall, 1.05 * w.sh)); g.addColorStop(1, shade(k.wall, 0.7 * w.sh));
+    ctx.fillStyle = g; wallPath(w.A, w.B, w.A2, w.B2); ctx.fill();
+    ctx.save(); wallPath(w.A, w.B, w.A2, w.B2); ctx.clip();
+    const tex = wallTex(b, w.len, H), ux = (w.B[0] - w.A[0]) / w.len, uy = (w.B[1] - w.A[1]) / w.len, vx = (w.A[0] - w.A2[0]) / H, vy = (w.A[1] - w.A2[1]) / H;
+    ctx.transform(ux, uy, vx, vy, w.A2[0], w.A2[1]); ctx.globalAlpha = 0.5 + 0.5 * w.sh; ctx.drawImage(tex, 0, 0, tex.width, tex.height, 0, 0, w.len, H); ctx.restore();
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(w.A[0], w.A[1]); ctx.lineTo(w.B[0], w.B[1]); ctx.stroke();
+  }
+  const cv = bldCanvas(b), P_ = BPAD;
+  const rx = cx + (b.x - cx) * f, ry = cy + (b.y - cy) * f;
+  ctx.drawImage(cv, rx - P_ * f, ry - P_ * f, (b.w + P_ * 2) * f, (b.h + P_ * 2) * f);
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.strokeRect(rx + 1, ry + 1, b.w * f - 2, b.h * f - 2);
+}
 function drawBuilding(b) {   // здание целиком запечено в чанк земли; тут только то, что меняется: дверь
   const d = b.door, opened = S.unlocked[b.id] || b.kind !== 'hrush' || b.isHome;
   // навес над дверью у магазинов
@@ -228,6 +269,10 @@ function drawCar(c) {
   // колёса: передние поворачиваются
   ctx.fillStyle = '#16161c'; for (const s of [-1, 1]) { ctx.fillRect(-L * 0.27 - 8, s * (W / 2) - 2.5 + (s > 0 ? -1 : 1) * 0, 16, 5); ctx.save(); ctx.translate(L * 0.27, s * W / 2); ctx.rotate(str * 0.5); ctx.fillRect(-8, -2.5, 16, 5); ctx.restore(); }
   ctx.translate(0, clamp(str * c.speed * 0.012, -3, 3));   // крен кузова
+  { const sx = (c.x - G.cam.x) * 0.012, sy = (c.y - G.cam.y) * 0.012 - 3, ca = Math.cos(c.ang), sa = Math.sin(c.ang), lx = sx * ca + sy * sa, ly = -sx * sa + sy * ca;   // 2.5D: борт и крыша
+    ctx.fillStyle = '#0d0d12'; roundRect(-L / 2, -W / 2, L, W, 9); ctx.fill();
+    ctx.fillStyle = shade(c.col.length === 7 ? c.col : '#888888', 0.55); roundRect(-L / 2 + lx * 0.5, -W / 2 + ly * 0.5, L, W, 9); ctx.fill();
+    ctx.translate(lx, ly); }
   ctx.fillStyle = c.col; roundRect(-L / 2, -W / 2, L, W, 9); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.18)'; roundRect(-L / 2 + 3, -W / 2 + 2, L - 6, W * 0.32, 6); ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,.2)'; roundRect(-L / 2 + 3, W / 2 - W * 0.3, L - 6, W * 0.28, 6); ctx.fill();
@@ -255,12 +300,14 @@ function drawCar(c) {
 /* ---------- деревья ---------- */
 function drawTree(t) {
   const r = t.r, cols = [['#2a6f2d', '#2f7d32', '#4a9c4c'], ['#33803a', '#3a8f3d', '#5bb05c'], ['#245f40', '#2a6f4a', '#478f69']][t.c];
-  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(t.x + 6, t.y + 8, r * 1.05, r * 0.72, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#4a3220'; ctx.fillRect(t.x - 3, t.y - r * 0.3, 6, r * 0.4);
-  ctx.fillStyle = cols[0]; ctx.beginPath(); ctx.arc(t.x, t.y - r * .6, r, 0, 7); ctx.fill();
-  ctx.fillStyle = cols[1]; ctx.beginPath(); ctx.arc(t.x - r * .12, t.y - r * .72, r * .8, 0, 7); ctx.fill();
-  ctx.fillStyle = cols[2]; ctx.beginPath(); ctx.arc(t.x - r * .3, t.y - r * .95, r * .45, 0, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.beginPath(); ctx.arc(t.x - r * .38, t.y - r * 1.05, r * .2, 0, 7); ctx.fill();
+  const ox = (t.x - G.cam.x) * 0.035, oy = (t.y - G.cam.y) * 0.035 - 3;
+  ctx.fillStyle = 'rgba(10,15,30,.28)'; ctx.beginPath(); ctx.ellipse(t.x + r * 0.55, t.y + r * 0.45, r * 1.15, r * 0.8, 0.5, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#4a3220'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(t.x, t.y + 2); ctx.lineTo(t.x + ox * 0.6, t.y - r * 0.5 + oy * 0.6); ctx.stroke();
+  const cx = t.x + ox, cy = t.y - r * 0.6 + oy;
+  ctx.fillStyle = cols[0]; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  ctx.fillStyle = cols[1]; ctx.beginPath(); ctx.arc(cx - r * .12 + ox * 0.15, cy - r * .12 + oy * 0.15, r * .8, 0, 7); ctx.fill();
+  ctx.fillStyle = cols[2]; ctx.beginPath(); ctx.arc(cx - r * .3 + ox * 0.3, cy - r * .35 + oy * 0.3, r * .45, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.beginPath(); ctx.arc(cx - r * .38 + ox * 0.3, cy - r * .45 + oy * 0.3, r * .2, 0, 7); ctx.fill();
 }
 
 /* ---------- освещение: закат, ночь, фонари, фары, окна, виньетка ---------- */
