@@ -665,29 +665,39 @@ function drawNavInterior() {
 }
 
 /* ---------- круглая мини-карта ---------- */
-const mini = $('mini'), mnx = mini.getContext('2d'); let miniBase = null; const MK = 0.06, MR = 950; // MR — радиус обзора в мире
+const mini = $('mini'), mnx = mini.getContext('2d'); let miniBase = null; const MK = 0.1, MR = 1000; // MR — радиус обзора в мире
+const MINI_OFF = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;   // на телефонах мини-карты нет
 function miniBuild() {
   const w = Math.ceil(WORLD.w * MK), h = Math.ceil(WORLD.h * MK), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d');
-  c.fillStyle = '#2a79b8'; c.fillRect(0, 0, w, h); c.scale(MK, MK);
+  c.fillStyle = '#1f6aa5'; c.fillRect(0, 0, w, h); c.scale(MK, MK);
   const cp = new Path2D(); COAST.forEach((q, i) => i ? cp.lineTo(q[0], q[1]) : cp.moveTo(q[0], q[1])); cp.closePath();
-  c.lineJoin = 'round'; c.fillStyle = c.strokeStyle = '#ecdca0'; c.lineWidth = 56; c.fill(cp); c.stroke(cp);
+  c.lineJoin = 'round'; c.fillStyle = c.strokeStyle = '#2f86c4'; c.lineWidth = 260; c.stroke(cp);     // мелководье
+  c.fillStyle = c.strokeStyle = '#ecdca0'; c.lineWidth = 56; c.fill(cp); c.stroke(cp);
   c.save(); c.clip(cp); c.fillStyle = '#6aa84f'; c.fillRect(0, 0, WORLD.w, WORLD.h);
   for (const pk of SPECIAL.parks) { c.fillStyle = '#3f8a3a'; c.fillRect(pk.x0, pk.y0, pk.x1 - pk.x0, pk.y1 - pk.y0); }
-  HY.forEach((y, k) => { c.fillStyle = HWID[k] >= 350 ? '#ffd23f' : '#fff'; c.fillRect(0, y - HWID[k] / 2, WORLD.w, HWID[k]); });
-  VX.forEach((x, k) => { c.fillStyle = VWID[k] >= 350 ? '#ffd23f' : '#fff'; c.fillRect(x - VWID[k] / 2, 0, VWID[k], WORLD.h); });
+  const road = (x, y, w2, h2, big, horiz) => { c.fillStyle = '#5b5f66'; c.fillRect(x, y, w2, h2); c.fillStyle = big ? '#ffd23f' : '#e8e8e8'; if (horiz) c.fillRect(x, y + h2 / 2 - 5, w2, 10); else c.fillRect(x + w2 / 2 - 5, y, 10, h2); };
+  HY.forEach((y, k) => road(0, y - HWID[k] / 2, WORLD.w, HWID[k], HWID[k] >= 350, true));
+  VX.forEach((x, k) => road(x - VWID[k] / 2, 0, VWID[k], WORLD.h, VWID[k] >= 350, false));
   c.strokeStyle = '#ecdca0'; c.lineWidth = 130; c.stroke(cp); c.restore();
-  for (const b of BUILDINGS) { c.fillStyle = KIND[b.kind].roof; c.fillRect(b.x, b.y, b.w, b.h); }
+  for (const b of BUILDINGS) { c.fillStyle = '#00000055'; c.fillRect(b.x + 14, b.y + 14, b.w, b.h); c.fillStyle = KIND[b.kind].roof; c.fillRect(b.x, b.y, b.w, b.h); c.strokeStyle = KIND[b.kind].wall; c.lineWidth = 8; c.strokeRect(b.x, b.y, b.w, b.h); }
   return cv;
 }
 function miniDraw() {
-  const show = !SC; if (mini.style.display !== (show ? '' : 'none')) mini.style.display = show ? '' : 'none'; if (!show) return;
+  const show = !SC && !MINI_OFF; if (mini.style.display !== (show ? 'block' : 'none')) mini.style.display = show ? 'block' : 'none'; if (!show) return;
   if (!miniBase) miniBase = miniBuild();
   const n = mini.width, c = mnx, k = n / 2 / MR; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, n, n);
-  c.save(); c.beginPath(); c.arc(n / 2, n / 2, n / 2, 0, 7); c.clip(); c.fillStyle = '#2a79b8'; c.fillRect(0, 0, n, n);
-  c.translate(n / 2, n / 2); c.scale(k, k); c.translate(-P.x, -P.y); c.imageSmoothingEnabled = true; c.drawImage(miniBase, 0, 0, miniBase.width / MK * MK, miniBase.height, 0, 0, WORLD.w, WORLD.h);
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  const mark = (x, y, col, r) => { let dx = (x - P.x) * k, dy = (y - P.y) * k; const d = Math.hypot(dx, dy), m = n / 2 - r - 3; if (d > m) { dx *= m / d; dy *= m / d; } c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(n / 2 + dx, n / 2 + dy, r, 0, 7); c.fill(); c.stroke(); };
-  const q = questTarget(); if (q) mark(q.x, q.y, '#ffd23f', 6);
-  if (S.waypoint) mark(S.waypoint.x, S.waypoint.y, '#ff3b6b', 6);
-  mark(P.x, P.y, '#ff2d55', 5); c.restore();
+  c.save(); c.beginPath(); c.arc(n / 2, n / 2, n / 2, 0, 7); c.clip(); c.fillStyle = '#1f6aa5'; c.fillRect(0, 0, n, n);
+  c.save(); c.translate(n / 2, n / 2); c.scale(k, k); c.translate(-P.x, -P.y); c.imageSmoothingEnabled = true; c.drawImage(miniBase, 0, 0, miniBase.width, miniBase.height, 0, 0, WORLD.w, WORLD.h); c.restore();
+  const X = x => n / 2 + (x - P.x) * k, Y = y => n / 2 + (y - P.y) * k, ic = { bank: 'bank', gun: 'gun', pvz: 'box', police: 'cop', pharm: 'pill', cafe: 'burger', shop: null };
+  for (const b of BUILDINGS) { const nm = b.isHome ? 'house' : ic[b.kind]; if (!nm) continue; const x = X(b.x + b.w / 2), y = Y(b.y + b.h / 2); if (Math.hypot(x - n / 2, y - n / 2) < n / 2 - 6) drawIcon(c, nm, x, y, 18); }
+  for (const cr of G.cars) { if (cr.dead) continue; const x = X(cr.x), y = Y(cr.y); if (Math.hypot(x - n / 2, y - n / 2) > n / 2 - 4) continue; c.fillStyle = cr === P.car ? '#fff' : '#ffffffaa'; c.fillRect(x - 2, y - 2, 4, 4); }
+  for (const p of G.peds) { if (!p.alive || !(p.cop || p.guard)) continue; const x = X(p.x), y = Y(p.y); if (Math.hypot(x - n / 2, y - n / 2) > n / 2 - 4) continue; c.fillStyle = p.cop ? '#3d6bff' : '#ff9d00'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); }
+  const edge = (x, y, col, r, ic2) => { let dx = (x - P.x) * k, dy = (y - P.y) * k; const d = Math.hypot(dx, dy), m = n / 2 - r - 4; if (d > m) { dx *= m / d; dy *= m / d; } c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(n / 2 + dx, n / 2 + dy, r, 0, 7); c.fill(); c.stroke(); if (ic2) { c.fillStyle = '#000'; c.font = '700 11px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ic2, n / 2 + dx, n / 2 + dy + 1); } };
+  const q = questTarget(); if (q) edge(q.x, q.y, '#ffd23f', 8, '!');
+  if (S.waypoint) edge(S.waypoint.x, S.waypoint.y, '#ff3b6b', 7, '');
+  const ang = P.car ? P.car.ang : (Math.abs(P.vx) + Math.abs(P.vy) > 8 ? Math.atan2(P.vy, P.vx) : (P.face < 0 ? Math.PI : 0)); c.save(); c.translate(n / 2, n / 2); c.rotate(ang);
+  c.fillStyle = '#ff2d55'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(11, 0); c.lineTo(-7, 7); c.lineTo(-3, 0); c.lineTo(-7, -7); c.closePath(); c.fill(); c.stroke(); c.restore();
+  const g = c.createRadialGradient(n / 2, n / 2, n * 0.36, n / 2, n / 2, n / 2); g.addColorStop(0, '#0000'); g.addColorStop(1, '#0007'); c.fillStyle = g; c.fillRect(0, 0, n, n);
+  c.restore();
+  c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.font = '800 13px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText('С', n / 2, 11); c.fillText('С', n / 2, 11);
 }
