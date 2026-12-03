@@ -182,3 +182,5 @@ body.incar #bEmo{display:none}
 @keyframes adBob{from{transform:translateY(-6px) rotate(-6deg)}to{transform:translateY(6px) rotate(6deg)}}
 @keyframes adFall{to{transform:translateY(460px) rotate(360deg)}}
 #mApk{display:block;text-align:center;text-decoration:none;box-sizing:border-box}
+
+#mini{position:absolute;right:calc(max(10px,env(safe-area-inset-right)) + 58px);top:max(8px,env(safe-area-inset-top));width:104px;height:104px;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 10px #0008;background:#2a79b8}

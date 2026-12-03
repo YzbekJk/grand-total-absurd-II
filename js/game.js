@@ -644,7 +644,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G.running && !UI.anyOpen()) update(dt);
-  if (G.running) { if (SC) drawInterior(); else drawWorld(); drawJoystick(); UI.hudTick(); }
+  if (G.running) { if (SC) drawInterior(); else drawWorld(); drawJoystick(); UI.hudTick(); if (typeof miniDraw === 'function') miniDraw(); }
   else { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#1b0b2b'; ctx.fillRect(0, 0, VW, VH); }
   requestAnimationFrame(frame);
 }
