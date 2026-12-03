@@ -242,10 +242,11 @@ function emoteStart(i) {
 function drawEmote(x, y, face) {
   if (EM.id < 0) return false;
   const e = EMOTES[EM.id], m = e.meta, img = EM.img[EM.id];
-  if (P.moving || P.car || P.hitT > 0 || T - EM.t0 > m.n / m.fps + 0.05) { emoteStop(); return false; }
+  if (P.car || P.hitT > 0 || T - EM.t0 > m.n / m.fps + 0.05) { emoteStop(); return false; }
   if (!img || !img.complete || !img.naturalWidth) return false;
   const k = Math.min(m.n - 1, Math.floor((T - EM.t0) * m.fps)), sx = (k % m.cols) * m.fw, sy = Math.floor(k / m.cols) * m.fh, dh = e.h, dw = dh * m.fw / m.fh;
-  ctx.drawImage(img, sx, sy, m.fw, m.fh, x - dw / 2, y + 6 - dh, dw, dh);
+  if (face < 0) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img, sx, sy, m.fw, m.fh, -dw / 2, y + 6 - dh, dw, dh); ctx.restore(); }
+  else ctx.drawImage(img, sx, sy, m.fw, m.fh, x - dw / 2, y + 6 - dh, dw, dh);
   return true;
 }
 let ewRaf = 0;
