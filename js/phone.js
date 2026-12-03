@@ -235,20 +235,31 @@ function drawEmote(x, y, face) {
   ctx.drawImage(img, sx, sy, m.fw, m.fh, x - dw / 2, y + 6 - dh, dw, dh);
   return true;
 }
+let ewRaf = 0;
+function ewAnim() {
+  const ew = $('ewheel'); if (ew.classList.contains('hidden')) { ewRaf = 0; return; }
+  ew.querySelectorAll('canvas').forEach(cv => {
+    const i = +cv.dataset.i, e = EMOTES[i], m = e.meta, img = EM.img[i]; if (!img || !img.complete || !img.naturalWidth) return;
+    const c = cv.getContext('2d'), W = cv.width, H = cv.height; c.clearRect(0, 0, W, H);
+    const k = Math.floor(performance.now() / 1000 * m.fps) % m.n, sx = (k % m.cols) * m.fw, sy = Math.floor(k / m.cols) * m.fh, sc = Math.min(W / m.fw, H / m.fh) * 0.92, dw = m.fw * sc, dh = m.fh * sc;
+    c.drawImage(img, sx, sy, m.fw, m.fh, (W - dw) / 2, H - dh - 2, dw, dh);
+  });
+  ewRaf = requestAnimationFrame(ewAnim);
+}
 function buildEWheel() {
   const ring = $('ering'); ring.querySelectorAll('.wslot').forEach(n => n.remove());
-  const info = (t, s) => { $('ename').textContent = t; $('esub').textContent = s || ''; };
-  info('Эмоции', 'Выбери');
+  $('ename').textContent = 'Эмоции'; $('esub').textContent = '';
   EMOTES.forEach((em, i) => {
+    if (!EM.img[i]) { EM.img[i] = new Image(); EM.img[i].src = 'assets/emotes/e' + i + '.webp'; }
     const a = -Math.PI / 2 + i * Math.PI * 2 / EMOTES.length, b = document.createElement('button');
-    b.className = 'wslot'; b.style.left = (50 + Math.cos(a) * 36) + '%'; b.style.top = (50 + Math.sin(a) * 36) + '%'; b.style.width = b.style.height = '27%';
-    b.innerHTML = em.e + '<small>' + em.n + '</small>';
-    b.onclick = () => { if (P.car) { info('В машине нельзя', ''); return; } $('ewheel').classList.add('hidden'); emoteStart(i); };
-    b.onmouseenter = () => info(em.n, '');
+    b.className = 'wslot'; b.style.left = (50 + Math.cos(a) * 36) + '%'; b.style.top = (50 + Math.sin(a) * 36) + '%'; b.style.width = b.style.height = '30%';
+    const cv = document.createElement('canvas'); cv.width = 160; cv.height = 160; cv.dataset.i = i; cv.style.cssText = 'width:100%;height:100%;pointer-events:none'; b.appendChild(cv);
+    b.onclick = () => { if (P.car) { $('esub').textContent = 'В машине нельзя'; return; } $('ewheel').classList.add('hidden'); emoteStart(i); };
     ring.appendChild(b);
   });
+  if (!ewRaf) ewRaf = requestAnimationFrame(ewAnim);
 }
-function openEWheel() { if (UI.anyOpen()) return; buildEWheel(); $('ewheel').classList.remove('hidden'); }
+function openEWheel() { if (UI.anyOpen()) return; buildEWheel(); $('ewheel').classList.remove('hidden'); if (!ewRaf) ewRaf = requestAnimationFrame(ewAnim); }
 $('bEmo').onclick = () => openEWheel();
 $('ewheel').addEventListener('pointerdown', e => { if (e.target === $('ewheel')) $('ewheel').classList.add('hidden'); });
 $('ecenter').onclick = () => $('ewheel').classList.add('hidden');
