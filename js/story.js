@@ -36,7 +36,7 @@ const UI = {
     setT('street', SC ? SC.title : (P.car ? '🚗 ' : '') + streetAt(P.x, P.y).name);
   },
   openWheel() { buildWheel(); $('wheel').classList.remove('hidden'); },
-  openMap() { $('mapwrap').classList.remove('hidden'); drawMap(); },
+  openMap() { $('mapwrap').classList.remove('hidden'); mapV = { z: 1, px: 0, py: 0 }; drawMap(); },
   openPhone() { phoneOpen(); },
   openMenu() { $('mInfo').textContent = clockStr() + '  ·  наличные ' + S.cash + ' ₽ · на счёте ' + S.bank + ' ₽'; $('mSound').textContent = '🔊 Звук: ' + (S.sound ? 'вкл' : 'выкл'); $('menu').classList.remove('hidden'); },
   shop(o) { // o: {title, logo, build:()=>({info, rows:[{t,s,btns:[{t,fn,cls,dis}]}]})}
@@ -103,11 +103,13 @@ function saveGame() { try { localStorage.setItem('gta2_v1', JSON.stringify({ S, 
 function loadGame() { try { return JSON.parse(localStorage.getItem('gta2_v1')); } catch (e) { return null; } }
 
 /* ---------- карта ---------- */
-const mc = $('mc'), mctx = mc.getContext('2d'); let mapT = null;
+const mc = $('mc'), mctx = mc.getContext('2d'); let mapT = null, mapV = { z: 1, px: 0, py: 0 };
 function drawMap() {
   const r = mc.getBoundingClientRect(); mc.width = r.width * DPR; mc.height = r.height * DPR;
-  const pad = 14, sc = Math.min((r.width - pad * 2) / (ISL.x1 - ISL.x0 + 160), (r.height - pad * 2) / (ISL.y1 - ISL.y0 + 160));
-  const ox = r.width / 2 - ((ISL.x0 + ISL.x1) / 2) * sc, oy = r.height / 2 - ((ISL.y0 + ISL.y1) / 2) * sc; mapT = { sc, ox, oy };
+  const pad = 14; let sc = Math.min((r.width - pad * 2) / (ISL.x1 - ISL.x0 + 160), (r.height - pad * 2) / (ISL.y1 - ISL.y0 + 160));
+  const sc0 = sc, z = mapV.z; sc = sc0 * z;
+  const lim = (n, m) => Math.max(-m, Math.min(m, n)); mapV.px = lim(mapV.px, (ISL.x1 - ISL.x0) * sc / 2 + r.width * 0.3); mapV.py = lim(mapV.py, (ISL.y1 - ISL.y0) * sc / 2 + r.height * 0.3);
+  const ox = r.width / 2 - ((ISL.x0 + ISL.x1) / 2) * sc + mapV.px, oy = r.height / 2 - ((ISL.y0 + ISL.y1) / 2) * sc + mapV.py; mapT = { sc, ox, oy };
   const c = mctx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.fillStyle = '#2a79b8'; c.fillRect(0, 0, r.width, r.height);
   const X = x => x * sc + ox, Y = y => y * sc + oy;
   const cp = new Path2D(); COAST.forEach((q, i) => i ? cp.lineTo(X(q[0]), Y(q[1])) : cp.moveTo(X(q[0]), Y(q[1]))); cp.closePath();
@@ -124,7 +126,7 @@ function drawMap() {
   c.font = '800 ' + Math.max(11, 30 * sc) + 'px system-ui'; c.lineWidth = 4; c.strokeStyle = '#000'; c.fillStyle = '#fff';
   HY.forEach((y, k) => { const sp = roadSpan(true, k, 200); if (!sp) return; const nm = STREETS[k].name; for (const x of [sp[0] + 260, sp[1] - 260]) { if (x < sp[0] || x > sp[1]) continue; c.strokeText(nm, X(x), Y(y)); c.fillText(nm, X(x), Y(y)); } });
   VX.forEach((x, k) => { const sp = roadSpan(false, k, 200); if (!sp) return; const nm = STREETS[HY.length + k].name; for (const y of [sp[0] + 260, sp[1] - 260]) { if (y < sp[0] || y > sp[1]) continue; c.save(); c.translate(X(x), Y(y)); c.rotate(-Math.PI / 2); c.strokeText(nm, 0, 0); c.fillText(nm, 0, 0); c.restore(); } });
-  c.font = '800 ' + Math.max(16, 44 * sc) + 'px system-ui'; c.fillStyle = '#ffe45e'; c.strokeText('СЛИВОГРАД · Фиджи', X(3450), Y(ISL.y0 - 60)); c.fillText('СЛИВОГРАД · Фиджи', X(3450), Y(ISL.y0 - 60));
+  c.font = '800 ' + Math.max(16, 44 * sc) + 'px system-ui'; c.fillStyle = '#ffe45e'; c.strokeText('СЛИВОГРАД · Фиджи', X((ISL.x0 + ISL.x1) / 2), Y(ISL.y0 - 60)); c.fillText('СЛИВОГРАД · Фиджи', X((ISL.x0 + ISL.x1) / 2), Y(ISL.y0 - 60));
   const home = SPECIAL.home; drawIcon(c, 'house', X(home.x + home.w / 2), Y(home.y + home.h / 2), Math.max(18, 46 * sc));
   const q = questTarget(); if (q) { drawIcon(c, 'exclaim', X(q.x), Y(q.y), Math.max(22, 56 * sc)); }
   if (S.waypoint) { drawIcon(c, 'pin', X(S.waypoint.x), Y(S.waypoint.y) - 10, Math.max(24, 58 * sc)); }
@@ -133,11 +135,37 @@ function drawMap() {
   c.fillStyle = '#fff'; c.font = '700 13px system-ui'; c.fillText('Ты', X(pp.x), Y(pp.y) - 18);
   c.textBaseline = 'alphabetic';
 }
-mc.addEventListener('pointerdown', e => {
-  if (!mapT) return; const r = mc.getBoundingClientRect(), x = (e.clientX - r.left - mapT.ox) / mapT.sc, y = (e.clientY - r.top - mapT.oy) / mapT.sc;
-  if (x < ISL.x0 - 100 || x > ISL.x1 + 100 || y < ISL.y0 - 100 || y > ISL.y1 + 100) return;
-  S.waypoint = { x, y }; sfx.ok(); drawMap();
-});
+/* зум и перемещение карты: колёсико, щипок двумя пальцами, перетаскивание; тап — метка */
+(() => {
+  const pts = new Map(); let st = null, moved = false;
+  const rect = () => mc.getBoundingClientRect();
+  function zoomAt(cx, cy, f) { // cx,cy — в пикселях канваса
+    const r = rect(), z0 = mapV.z, z1 = Math.max(1, Math.min(8, z0 * f)); if (z1 === z0) return; const k = z1 / z0;
+    const bx = r.width / 2 + mapV.px, by = r.height / 2 + mapV.py; // центр острова на экране
+    mapV.px = cx - (cx - bx) * k - r.width / 2; mapV.py = cy - (cy - by) * k - r.height / 2; mapV.z = z1; drawMap();
+  }
+  mc.addEventListener('wheel', e => { e.preventDefault(); const r = rect(); zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  const info = () => { const a = [...pts.values()]; return a.length > 1 ? { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, cx: (a[0].x + a[1].x) / 2, cy: (a[0].y + a[1].y) / 2 } : null; };
+  mc.addEventListener('pointerdown', e => {
+    try { mc.setPointerCapture(e.pointerId); } catch (_) { }
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = pts.size > 1 ? true : false; st = { x: e.clientX, y: e.clientY, i: info() };
+  });
+  mc.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return; const r = rect(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); const i = info();
+    if (i && st && st.i) { zoomAt(i.cx - r.left, i.cy - r.top, i.d / st.i.d); mapV.px += i.cx - st.i.cx; mapV.py += i.cy - st.i.cy; st.i = i; st.x = e.clientX; st.y = e.clientY; moved = true; drawMap(); return; }
+    if (!i && st) { const dx = e.clientX - st.x, dy = e.clientY - st.y; if (!moved && Math.hypot(dx, dy) < 8) return; moved = true; mapV.px += dx; mapV.py += dy; st.x = e.clientX; st.y = e.clientY; drawMap(); }
+  });
+  const up = e => {
+    if (!pts.has(e.pointerId)) return; const was = pts.size; pts.delete(e.pointerId);
+    if (was === 1 && !moved && mapT && e.type === 'pointerup') {
+      const r = rect(), x = (e.clientX - r.left - mapT.ox) / mapT.sc, y = (e.clientY - r.top - mapT.oy) / mapT.sc;
+      if (x < ISL.x0 - 100 || x > ISL.x1 + 100 || y < ISL.y0 - 100 || y > ISL.y1 + 100) return;
+      S.waypoint = { x, y }; sfx.ok(); drawMap();
+    }
+    if (pts.size === 1) { const p = [...pts.values()][0]; st = { x: p.x, y: p.y, i: null }; moved = true; }
+  };
+  mc.addEventListener('pointerup', up); mc.addEventListener('pointercancel', up);
+})();
 
 /* ---------- телефон ---------- */
 let phStr = '';
