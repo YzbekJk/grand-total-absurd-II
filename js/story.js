@@ -72,6 +72,7 @@ function buildWheel() {
     { id: 'fist', e: '👊', n: 'Кулаки', has: true },
     { id: 'pistol', e: '🔫', n: 'Пистолет' }, { id: 'smg', e: '🔫', n: 'Автомат' }, { id: 'shotgun', e: '🔫', n: 'Дробовик' },
     { id: 'keys', e: '🔑', n: 'Ключи', info: 'x' + S.keys, has: S.keys > 0 },
+    { id: 'picks', e: '🗝', n: 'Отмычки', info: 'x' + (S.picks | 0), has: (S.picks | 0) > 0 },
     { id: 'gift', e: '🎁', n: 'Подарок', has: S.hasGift && !S.giftOpened },
     { id: 'phone', e: '📱', n: 'Телефон', has: true },
     { id: 'food', e: '🍔', n: 'Поесть', has: true },
@@ -88,6 +89,7 @@ function buildWheel() {
       if (GUNS[sl.id] || sl.id === 'fist') { if (pickWeapon(sl.id)) $('wheel').classList.add('hidden'); else info(sl.n, 'нет — купи в оружейном'); return; }
       if (sl.id === 'phone') { $('wheel').classList.add('hidden'); phoneOpen(); return; }
       if (sl.id === 'gift') { if (sl.has && S.q === 'return' && !SC) { $('wheel').classList.add('hidden'); openGift(); } else info('Подарок', sl.has ? 'открой на улице' : 'нет подарка'); return; }
+      if (sl.id === 'picks') { info('Отмычки: ' + (S.picks | 0), 'для сейфов в квартирах · купи в «БАХ»'); return; }
       if (sl.id === 'keys') { info('Ключи: ' + S.keys, 'открывают подъезды (не все)'); return; }
       if (sl.id === 'food') { if (S.hp >= 100) info('Не голоден', 'HP полное'); else if (S.cash >= 40) { S.cash -= 40; S.hp = Math.min(100, S.hp + 25); toast('🍔 Перекусил +25 HP (−40 ₽)'); UI.hud(); $('wheel').classList.add('hidden'); } else info('Нет денег', 'нужно 40 ₽'); }
     };
@@ -320,12 +322,56 @@ function grannyTalk() {
       { w: 'grandma', t: 'Сходи в ПВЗ «Дикие сливы» на Марсика, 5. Говорят, там берут.' }, { w: 'hero', t: 'Ладно...' }], () => { setQuest('job'); toast('Метка поставлена на карте 📍'); });
   } else say([{ w: 'grandma', t: pick(S.q === 'job' ? ['Иди в ПВЗ, чего сидишь? Он на Марсика, 5.', 'Сливы сами работать не будут!'] : GRANNY_LINES) }]);
 }
+const FLAT_NAMES = ['Обычная квартира', 'Студия', 'Бабушкина квартира', 'Богатая квартира', 'Квартира геймера', 'Берлога', 'Кабинет бизнесмена'];
+function trySafe(b, sc, x, y, tag, lo, hi) {
+  sc.deco.push({ x: x - 24, y: y - 24, w: 48, h: 48, col: '#3b4046', label: 'Сейф', icon: 'safe', safe: true });
+  solid(sc, x - 24, y - 24, 48, 48, '#3b4046', 'Сейф 🔒', '');
+  addItem(sc, x, y + 36, 62, '🔐 Вскрыть сейф', () => {
+    const key = b.id + ':safe' + tag;
+    if (S.looted[key] === S.day) { toast('Сейф уже пуст'); return; }
+    if ((S.picks | 0) < 1) { toast('🔒 Сейф заперт. Нужна отмычка — их продают в оружейном «БАХ»'); sfx.hit(); return; }
+    S.picks--; if (Math.random() < 0.25) { toast('🗝 Отмычка сломалась! Осталось: ' + S.picks); sfx.hit(); UI.hud(); return; }
+    S.looted[key] = S.day; const a = rint(lo, hi); S.cash += a; toast('🔓 Сейф вскрыт! +' + a + ' ₽  (отмычек: ' + S.picks + ')'); sfx.coin(); UI.hud();
+  });
+}
 function makeHouse(b, kind) {
-  const sc = mkRoom(b, { w: 640, h: 440, floor: ['#a88660', '#8c9aa0', '#9a7a8a'][b.id % 3], wall: '#d9c9a8', title: b.name, kind });
-  solid(sc, 24, 54, 120, 160, ['#4a6fa5', '#a54a6f', '#6fa54a'][b.id % 3], 'Кровать', 'bed'); solid(sc, 330, 52, 100, 40, '#2b2b34', 'ТВ', 'tv'); solid(sc, 560, 56, 56, 80, '#dfe8ee', 'Холодильник', 'fridge');
-  solid(sc, 200, 56, 90, 36, '#8a5a2d', 'Шкаф', ''); solid(sc, 320, 190, 170, 60, '#7a4b3a', 'Диван', 'sofa'); solid(sc, 340, 310, 120, 60, '#a8794a', 'Стол', 'table'); solid(sc, 540, 330, 64, 80, '#6b4a2a', 'Комод', '');
-  addItem(sc, 245, 100, 60, 'Обыскать шкаф', () => lootAt(b.id + ':a', true)); addItem(sc, 588, 150, 60, 'Холодильник', () => lootAt(b.id + ':b', false)); addItem(sc, 572, 322, 60, 'Обыскать комод', () => lootAt(b.id + ':c', true)); addItem(sc, 84, 220, 60, 'Под матрасом', () => lootAt(b.id + ':d', true));
-  if (b.id % 3 === 0) { const c = mkPed('cat', 480, 340); c.role = 'cat'; sc.npcs.push(c); }
+  const v = kind === 'flat' ? Math.floor(mulberry((b.id * 7919 + 13) | 0)() * FLAT_NAMES.length) : b.id % 3 === 0 ? 3 : 0;
+  const sc = mkRoom(b, { w: 640, h: 440, floor: ['#a88660', '#8c9aa0', '#9a7a8a'][b.id % 3], wall: '#d9c9a8', title: b.name, kind, variant: v });
+  const L = (x, y, t, k, rich) => addItem(sc, x, y, 60, t, () => lootAt(b.id + ':' + k, rich));
+  const bedC = ['#4a6fa5', '#a54a6f', '#6fa54a'][b.id % 3];
+  if (kind === 'flat' && v) sc.title += ' · ' + FLAT_NAMES[v];
+  if (v === 0) {
+    solid(sc, 24, 54, 120, 160, bedC, 'Кровать', 'bed'); solid(sc, 330, 52, 100, 40, '#2b2b34', 'ТВ', 'tv'); solid(sc, 560, 56, 56, 80, '#dfe8ee', 'Холодильник', 'fridge');
+    solid(sc, 200, 56, 90, 36, '#8a5a2d', 'Шкаф', ''); solid(sc, 320, 190, 170, 60, '#7a4b3a', 'Диван', 'sofa'); solid(sc, 340, 310, 120, 60, '#a8794a', 'Стол', 'table'); solid(sc, 540, 330, 64, 80, '#6b4a2a', 'Комод', '');
+    L(245, 100, 'Обыскать шкаф', 'a', true); L(588, 150, 'Холодильник', 'b'); L(572, 322, 'Обыскать комод', 'c', true); L(84, 220, 'Под матрасом', 'd', true);
+  } else if (v === 1) { // студия
+    sc.floor = '#b9a98a'; solid(sc, 24, 60, 100, 150, bedC, 'Раскладной диван', 'sofa'); solid(sc, 400, 52, 190, 40, '#c9c9c9', 'Кухонный уголок', ''); solid(sc, 560, 110, 56, 80, '#dfe8ee', 'Холодильник', 'fridge');
+    solid(sc, 240, 56, 110, 40, '#2b2b34', 'Рабочий стол', 'table'); solid(sc, 260, 250, 130, 50, '#8a5a2d', 'Столик', 'table'); solid(sc, 20, 300, 80, 90, '#6b4a2a', 'Стеллаж', '');
+    L(295, 108, 'Ноутбук на столе', 'a', true); L(588, 205, 'Холодильник', 'b'); L(60, 395, 'Обыскать стеллаж', 'c', false);
+  } else if (v === 2) { // бабушкина
+    sc.floor = '#8a6a55'; sc.wall = '#c9b79a'; solid(sc, 24, 54, 120, 150, '#a85a6a', 'Кровать с подушками', 'bed'); solid(sc, 200, 52, 140, 56, '#6b4a2a', 'Сервант', ''); solid(sc, 330, 190, 160, 60, '#7a3a3a', 'Диван', 'sofa');
+    solid(sc, 540, 52, 76, 90, '#dfe8ee', 'Холодильник «ЗИЛ»', 'fridge'); solid(sc, 450, 320, 150, 80, '#8a4a3a', 'Ковёр на стене', ''); solid(sc, 60, 300, 90, 90, '#a8794a', 'Сундук', '');
+    L(270, 118, 'Обыскать сервант', 'a', true); L(578, 160, 'Холодильник', 'b'); L(105, 395, 'Открыть сундук', 'c', true); L(84, 215, 'Под подушкой', 'd', true);
+    const c = mkPed('cat', 300, 330); c.role = 'cat'; sc.npcs.push(c);
+  } else if (v === 3) { // богатая
+    sc.floor = '#c8c0b0'; sc.wall = '#e6dcc0'; solid(sc, 24, 54, 150, 160, '#2a2a6a', 'Двуспальная кровать', 'bed'); solid(sc, 280, 52, 170, 40, '#111', 'Плазма', 'tv'); solid(sc, 560, 56, 56, 90, '#cfd6dc', 'Холодильник', 'fridge');
+    solid(sc, 300, 180, 220, 70, '#5a3a2a', 'Кожаный диван', 'sofa'); solid(sc, 20, 300, 160, 50, '#8a5a2d', 'Бар', ''); solid(sc, 340, 310, 120, 60, '#d0b070', 'Стеклянный стол', 'table');
+    L(100, 355, 'Обыскать бар', 'a', true); L(588, 160, 'Холодильник', 'b', true); trySafe(b, sc, 210, 78, 'a', 600, 1800);
+  } else if (v === 4) { // геймер
+    sc.floor = '#3a3a4a'; sc.wall = '#4a4560'; solid(sc, 24, 54, 120, 150, '#2a6a4a', 'Кровать', 'bed'); solid(sc, 200, 52, 200, 44, '#222', 'Три монитора', 'tv'); solid(sc, 260, 110, 80, 40, '#111', 'Кресло', '');
+    solid(sc, 560, 56, 56, 80, '#dfe8ee', 'Мини-холодильник', 'fridge'); solid(sc, 440, 290, 160, 60, '#4a3a6a', 'Диван-мешок', 'sofa'); solid(sc, 20, 300, 90, 90, '#6b4a2a', 'Полка с коллекцией', '');
+    L(300, 160, 'Обыскать системник', 'a', true); L(588, 150, 'Холодильник', 'b'); L(60, 395, 'Полка', 'c', true); trySafe(b, sc, 470, 78, 'a', 350, 1100);
+  } else if (v === 5) { // берлога
+    sc.floor = '#6a5a48'; sc.wall = '#a89c82'; solid(sc, 24, 54, 120, 150, '#555', 'Грязный матрас', 'bed'); solid(sc, 200, 56, 70, 50, '#8a5a2d', 'Ящики', ''); solid(sc, 330, 52, 90, 40, '#2b2b34', 'Старый ТВ', 'tv');
+    solid(sc, 540, 56, 70, 80, '#cfd0b0', 'Холодильник', 'fridge'); solid(sc, 320, 200, 150, 60, '#4a4a3a', 'Куча одежды', ''); solid(sc, 520, 320, 90, 80, '#6b4a2a', 'Бардак', ''); solid(sc, 120, 300, 80, 80, '#4a3a2a', 'Бочка', '');
+    L(235, 118, 'Обыскать ящики', 'a', false); L(575, 150, 'Холодильник', 'b'); L(565, 410, 'Копаться в бардаке', 'c', true); L(84, 220, 'Под матрасом', 'd', true);
+    if (b.id % 2) trySafe(b, sc, 460, 120, 'a', 250, 800);
+  } else { // кабинет бизнесмена
+    sc.floor = '#7a5a3a'; sc.wall = '#d0c2a0'; solid(sc, 200, 60, 240, 70, '#4a2a1a', 'Директорский стол', 'table'); solid(sc, 20, 54, 90, 200, '#3a2a1a', 'Книжный шкаф', ''); solid(sc, 520, 54, 90, 200, '#3a2a1a', 'Шкаф с папками', '');
+    solid(sc, 280, 250, 160, 60, '#222', 'Кожаный диван', 'sofa'); solid(sc, 540, 330, 64, 80, '#dfe8ee', 'Мини-бар', 'fridge');
+    L(240, 150, 'Ящики стола', 'a', true); L(65, 275, 'Книжный шкаф', 'b', false); L(565, 275, 'Папки', 'c', true); trySafe(b, sc, 330, 330, 'a', 900, 2400); trySafe(b, sc, 60, 340, 'b', 500, 1400);
+  }
+  if (v === 0 && b.id % 3 === 0 && kind !== 'flat') { const c = mkPed('cat', 480, 340); c.role = 'cat'; sc.npcs.push(c); }
   exitItem(sc); return sc;
 }
 function makePodyezd(b, floor) {
@@ -375,6 +421,7 @@ function shopUse(b, sc, cashier) {
   const robRow = () => ({ t: '🔫 Ограбить кассу', s: S.cur === 'fist' ? 'нужно оружие в руках' : S.robbed[b.id] === S.day ? 'касса пуста' : 'будет розыск!', btns: [{ t: 'Ограбить', cls: 'rob', fn: () => robShop(b, sc, cashier) }] });
   if (k === 'police') { UI.shop({ title: '👮 Полиция', build: () => ({ info: 'Розыск: ' + (S.wanted > 0 ? '⭐'.repeat(Math.ceil(S.wanted)) : 'нет') + '   Наличные: ' + S.cash + ' ₽', rows: [{ t: 'Заплатить штраф', s: '400 ₽ — снять розыск', btns: [{ t: 'Заплатить', dis: S.wanted <= 0 || S.cash < 400, fn: () => { S.cash -= 400; S.wanted = 0; G.peds = G.peds.filter(p => !p.cop); toast('Розыск снят'); } }] }] }) }); return; }
   if (k === 'gun') { UI.shop({ title: '🔫 Оружейный «БАХ»', build: () => ({ info: 'Наличные: ' + S.cash + ' ₽', rows: [
+    { t: '🗝 Отмычка' + ' (у тебя: ' + (S.picks | 0) + ')', s: 'вскрывает сейфы в квартирах · может сломаться', btns: [{ t: '350 ₽', dis: S.cash < 350, fn: () => { S.cash -= 350; S.picks = (S.picks | 0) + 1; sfx.ok(); } }] },
     ...Object.keys(GUNS).map(g => ({ t: GUNS[g].n + (S.weapons[g] ? ' ✔' : ''), s: S.weapons[g] ? 'патронов: ' + S.ammo[g] + ' · +' + GUNS[g].pack + ' за ' + GUNS[g].packPrice + ' ₽' : GUNS[g].price + ' ₽ (+' + GUNS[g].ammo + ' патр.)', btns: [S.weapons[g] ? { t: '+патроны', dis: S.cash < GUNS[g].packPrice, fn: () => { S.cash -= GUNS[g].packPrice; S.ammo[g] += GUNS[g].pack; sfx.ok(); } } : { t: 'Купить', dis: S.cash < GUNS[g].price, fn: () => { S.cash -= GUNS[g].price; S.weapons[g] = true; S.ammo[g] += GUNS[g].ammo; toast('Куплено: ' + GUNS[g].n + '. Выбери в круге (кнопка 🔫)'); sfx.ok(); } }] })), robRow()] }) }); return; }
   if (k === 'pvz') { UI.shop({ title: '📦 ПВЗ «Дикие сливы»', build: () => ({ info: 'Здесь выдают заказы. Для тебя — ничего нет.', rows: [robRow()] }) }); return; }
   const items = SHOP_ITEMS[k];
