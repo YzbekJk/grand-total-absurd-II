@@ -277,3 +277,5 @@ $('bEmo').onclick = () => openEWheel();
 $('ewheel').addEventListener('pointerdown', e => { if (e.target === $('ewheel')) $('ewheel').classList.add('hidden'); });
 $('ecenter').onclick = () => $('ewheel').classList.add('hidden');
 window.addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat) { if (!$('ewheel').classList.contains('hidden')) $('ewheel').classList.add('hidden'); else openEWheel(); } });
+
+if (/GTA2App/.test(navigator.userAgent)) { const a = document.getElementById('mApk'); if (a) a.style.display = 'none'; }
