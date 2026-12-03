@@ -15,6 +15,8 @@ const UI = {
     const l = dlg.lines[dlg.i]; $('dlg').classList.remove('hidden');
     const src = PORTRAIT[l.w]; const im = $('dlgImg'); if (src) { im.src = src; im.style.display = ''; } else im.style.display = 'none';
     $('dlgName').textContent = l.n || WHO[l.w] || ''; $('dlgText').textContent = l.t;
+    const ch = $('dlgCh'); ch.innerHTML = ''; $('dlgHint').style.display = l.ch ? 'none' : '';
+    if (l.ch) l.ch.forEach(c => { const b = document.createElement('button'); b.textContent = c.t; b.onclick = e => { e.stopPropagation(); if (!dlg) return; if (c.fn) c.fn(); if (c.say) dlg.lines.splice(dlg.i + 1, 0, ...c.say); UI.dlgNext(); }; ch.appendChild(b); });
   },
   dlgNext() { if (!dlg) return; dlg.i++; if (dlg.i >= dlg.lines.length) { const d = dlg.done; dlg = null; $('dlg').classList.add('hidden'); if (d) d(); } else this.dlgShow(); },
   big(t, p, ok) { $('bigT').textContent = t; $('bigP').textContent = p; bigCb = ok || null; $('big').classList.remove('hidden'); },
@@ -52,7 +54,7 @@ const UI = {
   },
 };
 $('bigOk').onclick = () => { $('big').classList.add('hidden'); const c = bigCb; bigCb = null; if (c) c(); };
-$('dlg').addEventListener('pointerdown', e => { e.stopPropagation(); UI.dlgNext(); });
+$('dlg').addEventListener('pointerdown', e => { e.stopPropagation(); if (dlg && dlg.lines[dlg.i].ch) return; UI.dlgNext(); });
 $('shopClose').onclick = () => $('shop').classList.add('hidden');
 $('bAct').onclick = () => doAction();
 $('bWeap').onclick = () => UI.openWheel(); $('bMap').onclick = () => UI.openMap(); $('bPhone').onclick = () => phoneOpen(); $('bMenu').onclick = () => UI.openMenu(); $('bGift').onclick = () => openGift();
@@ -197,6 +199,7 @@ function ensureTypes() {
 function typesTalk() {
   if (S.q === 'meet') startMeet(); else if (S.q === 'return') returnTalk();
   else if (S.q === 'deliver') say([{ w: 'type2', t: 'Чего стоишь? Тётка на Щавеля, дом 5, квартира 333 ждёт подарок.' }]);
+  else if (S.q === 'end' && nvNeedIntro()) nvIntro();
   else say([{ w: 'type2', t: 'Заданий пока нет. Разраб ленивый.' }]);
 }
 function startMeet() {
@@ -204,10 +207,7 @@ function startMeet() {
   { w: 'type2', t: 'Смотри на улице щавеля дом 5 квартира 333 живёт тетка, ей надо отдать этот подарок' }, { w: 'narrator', t: '(Тип 2 протягивает тебе подарок 🎁)' }],
     () => { S.hasGift = true; S.giftOpened = false; setQuest('deliver'); toast('🎁 Получен подарок'); sfx.ok(); });
 }
-function returnTalk() {
-  say([{ w: 'type2', t: 'Отдал?' }, { w: 'hero', t: 'Отдал.' }, { w: 'narrator', t: 'Так как разраб дальше не прописал сюжет и он жирная свинота, то пока посидишь без заданий до следующего релиза.' }],
-    () => { setQuest('end'); UI.big('🐷 Конец сюжета (пока)', 'Сюжет закончился — до следующего релиза.\nА пока гуляй по Сливограду: грабь банки, угоняй машины, клади деньги на счёт в СБЕБРАБАНКЕ.'); });
-}
+function returnTalk() { nvIntro(); }
 function openGift() {
   if (!S.hasGift || S.giftOpened) return; S.giftOpened = true;
   say([{ w: 'narrator', t: 'Ты открыл подарок... Внутри лежала слива 🟣' }, { w: 'narrator', t: 'Ты съел её. Вкусно.' }], () => { S.hp = Math.min(100, S.hp + 20); toast('🟣 Вкусно! +20 HP'); UI.hud(); });

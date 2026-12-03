@@ -163,3 +163,4 @@ body.incar #bAct{right:auto;left:50%;margin-left:-62px;width:124px;height:46px;b
 @media (pointer:fine){#bPunch{display:none}}
 #bEmo{right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 168px)}
 body.incar #bEmo{display:none}
+#dlgCh{display:flex;flex-direction:column;gap:6px;margin-top:8px}#dlgCh button{background:#3a1b5c;border:2px solid #c58cff;color:#fff;border-radius:12px;padding:9px 12px;font-size:14px;text-align:left;line-height:1.25;touch-action:manipulation}#dlgCh button:active{background:#6a35a0}

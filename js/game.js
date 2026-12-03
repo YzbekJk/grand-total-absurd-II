@@ -9,7 +9,7 @@ addEventListener('resize', resize); resize();
 function newState() {
   return { cash: 150, bank: 0, hp: 100, weapons: { fist: true, pistol: true }, ammo: { pistol: 12, smg: 0, shotgun: 0 }, cur: 'fist', keys: 0,
     day: 1, tmin: 8 * 60, wanted: 0, q: 'start', meetDay: 0, hasBox: false, hasGift: false, giftOpened: false, noteSeen: false,
-    unlocked: {}, looted: {}, robbed: {}, waypoint: null, sound: true, seenIntro: false, flatSeed: 1 };
+    unlocked: {}, looted: {}, robbed: {}, waypoint: null, sound: true, seenIntro: false, flatSeed: 1, nv: { arc: null, w: { A: 0, B: 0, C: 0 }, i: 0, f: {}, st: {}, done: false } };
 }
 let S = newState();
 let T = 0;                                // игровое «реальное» время, сек
@@ -568,6 +568,7 @@ function drawWorld() {
   if (P.car) { const c = P.car; ctx.save(); ctx.translate(c.x, c.y); spr(heroFrame(), 0, 18, 44, false); ctx.restore(); }
   // деньги/ключи на земле
   for (const d of G.drops) { if (d.inside) continue; const bob = Math.sin(T * 6 + d.x) * 3; drawIcon(ctx, d.key ? 'key' : 'cash', d.x, d.y - 10 + bob, 26); }
+  if (typeof nvDraw === 'function') nvDraw();
   // деревья (кроны сверху)
   for (const t of TREES) { if (t.x < L - 60 || t.x > Rr + 60 || t.y < Tt - 60 || t.y > B + 60) continue; drawTree(t); }
   // пули и эффекты
