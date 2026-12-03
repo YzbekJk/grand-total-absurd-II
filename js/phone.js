@@ -42,6 +42,7 @@
   }
   window.phoneOpen = function () { $$('phone').classList.remove('hidden'); home(); };
   function openApp(id) {
+    if (stopApp) { stopApp(); stopApp = null; }
     A(); curApp = id;
     if (id === 'dial') { dialOpen(); show('phDial'); return; }
     show('phApp'); const body = $$('phBody'); body.innerHTML = ''; const app = APPS.find(a => a.id === id); $$('phTitle').textContent = app.n;
@@ -118,9 +119,11 @@
   }
   function appTik(body) {
     const a = A(); let idx = a.tkSeen || 0, alive = true, t = 0, last = performance.now(), cl = clip(idx);
-    body.innerHTML = '<div id="tkWrap"><canvas id="tkc" width="270" height="420"></canvas><div class="tkcap"><b id="tkU"></b><span id="tkT"></span></div><div class="tkside"><div><button id="tkLike"></button><div id="tkL"></div></div><button id="tkUp">▲</button><button id="tkDn">▼</button></div></div><small>Листай ▲▼ или свайпом, двойной тап — лайк</small>';
+    body.innerHTML = '<div id="tkWrap"><canvas id="tkc" width="270" height="420"></canvas><video id="tkv" playsinline loop preload="auto"></video><div class="tkcap"><b id="tkU"></b><span id="tkT"></span></div><div class="tkside"><div><button id="tkLike"></button><div id="tkL"></div></div><button id="tkUp">▲</button><button id="tkDn">▼</button></div></div><small>Листай ▲▼ или свайпом, двойной тап — лайк</small><div id="tkAd" class="hidden"><div class="adTag">Реклама</div><div class="adFly"></div><div class="adPeach">'+ic('peach','width:84px;height:84px')+'</div><h2>ПЕРСИК ДРОП</h2><p>Открывай кейсы. Апгрейдь предметы.<br>Забирай слив!</p><small>прототип «Мусор Дропа»</small><button id="adGo" class="big">Играть</button><button id="adSkip" class="adSkip" disabled>Пропустить через 5</button></div>';
     const cv = $$('tkc'), c = cv.getContext('2d'), W = 270, H = 420;
-    function sync() { cl = clip(idx); a.tkSeen = idx; $$('tkU').textContent = cl.usr; $$('tkT').textContent = cl.txt; const lk = !!a.liked[idx]; $$('tkLike').innerHTML = ic('heart', lk ? '' : 'filter:grayscale(1) brightness(1.6)'); $$('tkL').textContent = fmt(cl.likes + (lk ? 1 : 0)); }
+    $$('tkWrap').appendChild($$('tkAd'));
+    const vid = $$('tkv'); let curSrc = '', adOn = false, timers = [];
+    function sync() { cl = clip(idx); const isV = idx % 2 === 0; if (isV) { const src = 'assets/tt/v' + (1 + (idx / 2) % 6) + '.mp4'; if (curSrc !== src) { curSrc = src; vid.src = src; } vid.style.display = ''; vid.muted = S.sound === false; if (!adOn) { const pr = vid.play(); if (pr && pr.catch) pr.catch(() => { vid.muted = true; vid.play().catch(() => { }); }); } } else { vid.pause(); vid.style.display = 'none'; curSrc = ''; } a.tkSeen = idx; $$('tkU').textContent = cl.usr; $$('tkT').textContent = cl.txt; const lk = !!a.liked[idx]; $$('tkLike').innerHTML = ic('heart', lk ? '' : 'filter:grayscale(1) brightness(1.6)'); $$('tkL').textContent = fmt(cl.likes + (lk ? 1 : 0)); }
     function like() { if (!a.liked[idx]) { a.liked[idx] = 1; a.likes++; } else { delete a.liked[idx]; a.likes--; } sync(); }
     const go = d => { idx = Math.max(0, idx + d); sync(); };
     $$('tkLike').onclick = like; $$('tkUp').onclick = () => go(-1); $$('tkDn').onclick = () => go(1);
@@ -128,6 +131,16 @@
     w.onpointerdown = e => { if (e.target.closest('button')) return; y0 = e.clientY; const now = performance.now(); if (now - lastTap < 320) { like(); } lastTap = now; };
     w.onpointerup = e => { if (y0 === null) return; const dy = e.clientY - y0; y0 = null; if (dy < -50) go(1); else if (dy > 50) go(-1); };
     w.onwheel = e => { go(e.deltaY > 0 ? 1 : -1); };
+
+    function showAd() {
+      if (!alive || adOn || $$('phone').classList.contains('hidden') || curApp !== 'tiktok') return; adOn = true; vid.pause(); const ad = $$('tkAd'); ad.classList.remove('hidden'); sfx.ok(); a.ads = (a.ads || 0) + 1;
+      const fly = ad.querySelector('.adFly'); if (!fly.children.length) ['cash', 'box', 'gift', 'plum', 'key', 'cash'].forEach((n, k) => { const e = document.createElement('i'); e.className = 'ic'; e.style.cssText = 'background-image:url(' + ICO_URL[n] + ');left:' + (8 + k * 16) + '%;animation-delay:' + (k * 0.5) + 's'; fly.appendChild(e); });
+      const sk = $$('adSkip'); let left = 5; sk.disabled = true; sk.textContent = 'Пропустить через ' + left;
+      const iv = setInterval(() => { left--; if (left > 0) sk.textContent = 'Пропустить через ' + left; else { clearInterval(iv); sk.disabled = false; sk.textContent = 'Пропустить ▸'; } }, 1000); timers.push(iv);
+      const close = () => { clearInterval(iv); adOn = false; ad.classList.add('hidden'); if (alive && idx % 2 === 0) { vid.play().catch(() => { }); } timers.push(setTimeout(showAd, rr(25000, 60000))); };
+      sk.onclick = close; $$('adGo').onclick = () => { clearInterval(iv); adOn = false; ad.classList.add('hidden'); openApp('peach'); };
+    }
+    timers.push(setTimeout(showAd, rr(6000, 16000)));
     sync();
     function frame(now) {
       if (!alive || $$('phone').classList.contains('hidden') || curApp !== 'tiktok') return; const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
@@ -142,7 +155,7 @@
       }
       requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame); stopApp = () => { alive = false; };
+    requestAnimationFrame(frame); stopApp = () => { alive = false; vid.pause(); timers.forEach(t => { clearTimeout(t); clearInterval(t); }); };
   }
 
   /* ================= КАМЕРА ================= */

@@ -165,3 +165,19 @@ body.incar #bAct{right:auto;left:50%;margin-left:-62px;width:124px;height:46px;b
 body.incar #bEmo{display:none}
 #dlgCh{display:flex;flex-direction:column;gap:6px;margin-top:8px}#dlgCh button{background:#3a1b5c;border:2px solid #c58cff;color:#fff;border-radius:12px;padding:9px 12px;font-size:14px;text-align:left;line-height:1.25;touch-action:manipulation}#dlgCh button:active{background:#6a35a0}
 #ering .wslot{overflow:hidden;background:#3d2a63}#ering .wslot:active{background:#1f9d55}
+#tkWrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#tkAd{position:absolute;inset:0;z-index:5;background:linear-gradient(160deg,#ff9a6c,#ff5e7e 55%,#8a2be2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:14px;overflow:hidden}
+#tkAd.hidden{display:none}
+#tkAd h2{margin:0;font-size:28px;letter-spacing:1px;color:#fff;text-shadow:0 3px 0 #a1204a}
+#tkAd p{margin:0;font-size:15px;font-weight:700;color:#fff}
+#tkAd small{color:#ffe9f1;opacity:.85;font-size:11px}
+#tkAd .adTag{position:absolute;left:10px;top:10px;background:#0007;color:#fff;border-radius:6px;padding:2px 8px;font-size:11px}
+#tkAd .adPeach{animation:adBob 1s ease-in-out infinite alternate;filter:drop-shadow(0 6px 8px #0006)}
+#tkAd .adPeach i{display:block}
+#tkAd .adFly{position:absolute;inset:0;pointer-events:none}
+#tkAd .adFly i{position:absolute;top:-30px;width:30px;height:30px;margin:0;animation:adFall 3.2s linear infinite;opacity:.9}
+#tkAd .big{margin-top:6px;width:80%}
+.adSkip{background:#0006;border:0;color:#fff;border-radius:10px;padding:7px 14px;font-size:13px}
+.adSkip:disabled{opacity:.6}
+@keyframes adBob{from{transform:translateY(-6px) rotate(-6deg)}to{transform:translateY(6px) rotate(6deg)}}
+@keyframes adFall{to{transform:translateY(460px) rotate(360deg)}}
