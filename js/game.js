@@ -140,8 +140,8 @@ function collideInterior(o, rad) {
 
 /* ---------- машины ---------- */
 const CAR_SPEC = [
-  { max: 520, acc: 520, len: 84, wid: 42, turn: 2.8 }, { max: 720, acc: 600, len: 90, wid: 44, turn: 2.6 }, { max: 480, acc: 440, len: 82, wid: 42, turn: 2.8 },
-  { max: 540, acc: 500, len: 84, wid: 42, turn: 2.8 }, { max: 500, acc: 480, len: 82, wid: 42, turn: 2.8 }, { max: 640, acc: 520, len: 98, wid: 50, turn: 2.3 }, { max: 440, acc: 380, len: 118, wid: 52, turn: 2.0 },
+  { max: 354, acc: 416, len: 84, wid: 42, turn: 2.8 }, { max: 490, acc: 480, len: 90, wid: 44, turn: 2.6 }, { max: 326, acc: 352, len: 82, wid: 42, turn: 2.8 },
+  { max: 367, acc: 400, len: 84, wid: 42, turn: 2.8 }, { max: 340, acc: 384, len: 82, wid: 42, turn: 2.8 }, { max: 435, acc: 416, len: 98, wid: 50, turn: 2.3 }, { max: 299, acc: 304, len: 118, wid: 52, turn: 2.0 },
 ];
 const DIRA = [0, Math.PI / 2, Math.PI, -Math.PI / 2], DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
 function mkCar(p) { const sp = CAR_SPEC[p.type]; return Object.assign({ speed: 0, hp: 100, ai: null, driver: null, sp, fire: 0 }, p); }
@@ -169,8 +169,8 @@ function updTraffic(c, dt) {
   if (!blocked) for (const p of G.peds) { if (!p.alive || p.kind === 'pigeon') continue; if (Math.abs(p.x - fx) < 60 && Math.abs(p.y - fy) < 60) { blocked = true; break; } }
   if (!blocked && !P.car && Math.abs(P.x - fx) < 60 && Math.abs(P.y - fy) < 60) blocked = true;
   if (c.panic > 0) { c.panic -= dt; }
-  const tgt = blocked ? 0 : (c.panic > 0 ? 420 : 250);
-  c.speed += clamp(tgt - c.speed, -600 * dt, 220 * dt);
+  const tgt = blocked ? 0 : (c.panic > 0 ? 300 : 180);
+  c.speed += clamp(tgt - c.speed, -600 * dt, 170 * dt);
   c.x += DX[d] * c.speed * dt; c.y += DY[d] * c.speed * dt;
   // поддержка полосы
   if (a.axis === 'h') { const ty = HY[a.road] + (d === 0 ? HLANE[a.road] : -HLANE[a.road]); c.y += (ty - c.y) * Math.min(1, dt * 5); }
@@ -353,6 +353,7 @@ function updHostile(p, dt) {
   if (p.guard && S.guardActive === false) { p.guard = false; p.timer = 0; return; }
   const spd = p.cop ? 175 : 205;
   let mx = dx / d, my = dy / d;
+  if (p.guard) { if (p.stuck > 0.35) { const t = p.side || (p.side = Math.random() < 0.5 ? 1 : -1); const nx = -my * t, ny = mx * t; mx = nx; my = ny; } }
   if (p.cop) {
     if (d < 230 && d > 60) { mx *= 0.25; my *= 0.25; }                                            // держат дистанцию и стреляют
     for (const q of G.peds) if (q !== p && q.cop && q.alive) { const ex = p.x - q.x, ey = p.y - q.y, ed = Math.hypot(ex, ey) + 0.01; if (ed < 90) { mx += ex / ed * (90 - ed) / 60; my += ey / ed * (90 - ey * 0 - ed) / 60; } }   // не слипаются
@@ -369,7 +370,7 @@ function updHostile(p, dt) {
   if (p.guard) { if (d < 38) hurtPlayer(10 * dt + 0.01); if (d > 1250) { S.guardActive = false; p.far = true; toast('Охранник отстал'); } }
   const lim = p.cop ? 1000 : 1300;
   const ox = p.x, oy = p.y; p.x += p.vx * dt; p.y += p.vy * dt; collideWorld(p, 14);
-  if (p.cop) { if (Math.hypot(p.x - ox, p.y - oy) < Math.hypot(p.vx, p.vy) * dt * 0.4 && d > 80) p.stuck = (p.stuck || 0) + dt; else { p.stuck = Math.max(0, (p.stuck || 0) - dt * 2); if (p.stuck === 0) p.side = 0; } }
+  if (p.cop || p.guard) { if (Math.hypot(p.x - ox, p.y - oy) < Math.hypot(p.vx, p.vy) * dt * 0.4 && d > 80) p.stuck = (p.stuck || 0) + dt; else { p.stuck = Math.max(0, (p.stuck || 0) - dt * 2); if (p.stuck === 0) p.side = 0; } }
   if (d > lim && p.cop) p.far = true;
 }
 function busted() {

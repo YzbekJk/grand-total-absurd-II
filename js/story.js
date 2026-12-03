@@ -118,8 +118,8 @@ function drawMap() {
   c.lineJoin = 'round'; c.fillStyle = c.strokeStyle = '#ecdca0'; c.lineWidth = Math.max(5, 56 * sc); c.fill(cp); c.stroke(cp);
   c.save(); c.clip(cp); c.fillStyle = '#6aa84f'; c.fillRect(0, 0, r.width, r.height);
   for (const pk of SPECIAL.parks) { c.fillStyle = '#3f8a3a'; c.fillRect(X(pk.x0), Y(pk.y0), (pk.x1 - pk.x0) * sc, (pk.y1 - pk.y0) * sc); }
-  HY.forEach((y, k) => { c.fillStyle = HWID[k] >= 250 ? '#ffd23f' : '#fff'; c.fillRect(0, Y(y - HWID[k] / 2), r.width, HWID[k] * sc); });
-  VX.forEach((x, k) => { c.fillStyle = VWID[k] >= 250 ? '#ffd23f' : '#fff'; c.fillRect(X(x - VWID[k] / 2), 0, VWID[k] * sc, r.height); });
+  HY.forEach((y, k) => { c.fillStyle = HWID[k] >= 350 ? '#ffd23f' : '#fff'; c.fillRect(0, Y(y - HWID[k] / 2), r.width, HWID[k] * sc); });
+  VX.forEach((x, k) => { c.fillStyle = VWID[k] >= 350 ? '#ffd23f' : '#fff'; c.fillRect(X(x - VWID[k] / 2), 0, VWID[k] * sc, r.height); });
   c.strokeStyle = '#ecdca0'; c.lineWidth = Math.max(8, 130 * sc); c.stroke(cp); c.restore();
   for (const b of BUILDINGS) { c.fillStyle = KIND[b.kind].roof; c.fillRect(X(b.x), Y(b.y), b.w * sc, b.h * sc); }
   c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -243,7 +243,7 @@ function openGift() {
   say([{ w: 'narrator', t: 'Ты открыл подарок... Внутри лежала слива 🟣' }, { w: 'narrator', t: 'Ты съел её. Вкусно.' }], () => { S.hp = Math.min(100, S.hp + 20); toast('🟣 Вкусно! +20 HP'); UI.hud(); });
 }
 function typesNearTick() {
-  if ((S.q === 'meet' || S.q === 'return') && G.types && !SC && !UI.anyOpen() && dist(P.x, P.y, SPECIAL.meet.x, SPECIAL.meet.y) < 110 && T - (G.talkT || -99) > 3 && G.peds.includes(G.types.t2)) {
+  if ((S.q === 'meet' || S.q === 'return') && G.types && !SC && !UI.anyOpen() && !(P.car && Math.abs(P.car.speed) > 60) && G.peds.includes(G.types.t2) && dist(P.x, P.y, G.types.t2.x, G.types.t2.y) < 120 && T - (G.talkT || -99) > 3) {
     if (S.q === 'meet' && !(S.day >= S.meetDay && S.tmin >= 13 * 60 + 56)) return; G.talkT = T; typesTalk();
   }
 }
@@ -673,8 +673,8 @@ function miniBuild() {
   c.lineJoin = 'round'; c.fillStyle = c.strokeStyle = '#ecdca0'; c.lineWidth = 56; c.fill(cp); c.stroke(cp);
   c.save(); c.clip(cp); c.fillStyle = '#6aa84f'; c.fillRect(0, 0, WORLD.w, WORLD.h);
   for (const pk of SPECIAL.parks) { c.fillStyle = '#3f8a3a'; c.fillRect(pk.x0, pk.y0, pk.x1 - pk.x0, pk.y1 - pk.y0); }
-  HY.forEach((y, k) => { c.fillStyle = HWID[k] >= 250 ? '#ffd23f' : '#fff'; c.fillRect(0, y - HWID[k] / 2, WORLD.w, HWID[k]); });
-  VX.forEach((x, k) => { c.fillStyle = VWID[k] >= 250 ? '#ffd23f' : '#fff'; c.fillRect(x - VWID[k] / 2, 0, VWID[k], WORLD.h); });
+  HY.forEach((y, k) => { c.fillStyle = HWID[k] >= 350 ? '#ffd23f' : '#fff'; c.fillRect(0, y - HWID[k] / 2, WORLD.w, HWID[k]); });
+  VX.forEach((x, k) => { c.fillStyle = VWID[k] >= 350 ? '#ffd23f' : '#fff'; c.fillRect(x - VWID[k] / 2, 0, VWID[k], WORLD.h); });
   c.strokeStyle = '#ecdca0'; c.lineWidth = 130; c.stroke(cp); c.restore();
   for (const b of BUILDINGS) { c.fillStyle = KIND[b.kind].roof; c.fillRect(b.x, b.y, b.w, b.h); }
   return cv;

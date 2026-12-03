@@ -68,16 +68,16 @@ function groundStatic(ctx, L, Tt, Rr, B) {   // ctx — параметр: рис
   ctx.stroke();
   // разметка: у узких переулков её нет, у обычных — белые края и жёлтый пунктир, у проспекта — газон посередине
   ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 2.5; ctx.beginPath();
-  HY.forEach((y, k) => { if (HWID[k] <= 150) return; const hw = HWID[k] / 2 - 7; if (y + hw + 6 < Tt || y - hw - 6 > B) return; for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.moveTo(a, y - hw); ctx.lineTo(b, y - hw); ctx.moveTo(a, y + hw); ctx.lineTo(b, y + hw); } });
-  VX.forEach((x, k) => { if (VWID[k] <= 150) return; const vw = VWID[k] / 2 - 7; if (x + vw + 6 < L || x - vw - 6 > Rr) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.moveTo(x - vw, a); ctx.lineTo(x - vw, b); ctx.moveTo(x + vw, a); ctx.lineTo(x + vw, b); } });
+  HY.forEach((y, k) => { if (HWID[k] <= 210) return; const hw = HWID[k] / 2 - 7; if (y + hw + 6 < Tt || y - hw - 6 > B) return; for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.moveTo(a, y - hw); ctx.lineTo(b, y - hw); ctx.moveTo(a, y + hw); ctx.lineTo(b, y + hw); } });
+  VX.forEach((x, k) => { if (VWID[k] <= 210) return; const vw = VWID[k] / 2 - 7; if (x + vw + 6 < L || x - vw - 6 > Rr) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.moveTo(x - vw, a); ctx.lineTo(x - vw, b); ctx.moveTo(x + vw, a); ctx.lineTo(x + vw, b); } });
   ctx.stroke();
   ctx.strokeStyle = '#e8d34a'; ctx.lineWidth = 4; ctx.setLineDash([36, 28]); ctx.beginPath();
-  HY.forEach((y, k) => { if (HWID[k] <= 150 || HWID[k] >= 250 || y < Tt - 10 || y > B + 10) return; for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.moveTo(a, y); ctx.lineTo(b, y); } });
-  VX.forEach((x, k) => { if (VWID[k] <= 150 || VWID[k] >= 250 || x < L - 10 || x > Rr + 10) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.moveTo(x, a); ctx.lineTo(x, b); } });
+  HY.forEach((y, k) => { if (HWID[k] <= 210 || HWID[k] >= 350 || y < Tt - 10 || y > B + 10) return; for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.moveTo(a, y); ctx.lineTo(b, y); } });
+  VX.forEach((x, k) => { if (VWID[k] <= 210 || VWID[k] >= 350 || x < L - 10 || x > Rr + 10) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.moveTo(x, a); ctx.lineTo(x, b); } });
   ctx.stroke(); ctx.setLineDash([]);
   // газон-разделитель на проспектах
-  HY.forEach((y, k) => { if (HWID[k] < 250 || y < Tt - 30 || y > B + 30) return; for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.fillStyle = '#c9c3b0'; ctx.fillRect(a, y - 17, b - a, 34); ctx.fillStyle = GFX.grass; ctx.fillRect(a, y - 12, b - a, 24); } });
-  VX.forEach((x, k) => { if (VWID[k] < 250 || x < L - 30 || x > Rr + 30) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.fillStyle = '#c9c3b0'; ctx.fillRect(x - 17, a, 34, b - a); ctx.fillStyle = GFX.grass; ctx.fillRect(x - 12, a, 24, b - a); } });
+  HY.forEach((y, k) => { if (HWID[k] < 350 || y < Tt - 30 || y > B + 30) return; for (const [a, b] of GFX.gapsX) { if (b < L || a > Rr) continue; ctx.fillStyle = '#c9c3b0'; ctx.fillRect(a, y - 17, b - a, 34); ctx.fillStyle = GFX.grass; ctx.fillRect(a, y - 12, b - a, 24); } });
+  VX.forEach((x, k) => { if (VWID[k] < 350 || x < L - 30 || x > Rr + 30) return; for (const [a, b] of GFX.gapsY) { if (b < Tt || a > B) continue; ctx.fillStyle = '#c9c3b0'; ctx.fillRect(x - 17, a, 34, b - a); ctx.fillStyle = GFX.grass; ctx.fillRect(x - 12, a, 24, b - a); } });
   // зебры на сторонах перекрёстков
   ctx.fillStyle = 'rgba(255,255,255,.82)';
   VX.forEach((vx, i) => HY.forEach((hy, k) => {
