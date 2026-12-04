@@ -387,13 +387,13 @@ function busted() {
 function die() {
   if (G.dead) return; G.dead = true;
   const burn = S.cash; S.cash = 0; S.hp = 100; S.wanted = 0; G.peds = G.peds.filter(p => !p.cop && !p.guard); S.guardActive = false;
-  if (P.car) { P.car.speed = 0; P.car = null; }
+  P.bird = null; if (P.car) { P.car.speed = 0; P.car = null; }
   S.hasBox = false; if (S.q === 'run_home' || S.q === 'open_box') { if (S.q === 'run_home') S.q = 'steal'; }
   const h = SPECIAL.home; SC = null; G.scene = null; teleportOutside(h.front.x, h.front.y);
   UI.big('💀 ТЫ ПОГИБ', 'Деньги в руках сгорели: −' + burn + ' ₽.\nНа счёте в СБЕБРАБАНКЕ осталось: ' + S.bank + ' ₽.\n(Клади деньги на счёт, пока жив!)', () => { G.dead = false; });
   saveGame();
 }
-function teleportOutside(x, y) { SC = null; P.x = x; P.y = y; P.car = null; G.bullets = []; G.drops = G.drops.filter(d => !d.inside); G.cam.x = x; G.cam.y = y; }
+function teleportOutside(x, y) { SC = null; P.x = x; P.y = y; P.car = null; P.bird = null; G.bullets = []; G.drops = G.drops.filter(d => !d.inside); G.cam.x = x; G.cam.y = y; }
 
 /* ---------- оружие и стрельба ---------- */
 function weaponList() { return ['fist', 'pistol', 'smg', 'shotgun'].filter(w => S.weapons[w]); }
@@ -486,6 +486,7 @@ function getInteract() {
   if (UI.anyOpen()) return null;
   if (SC) return interiorInteract();
   if (P.car) return { label: 'Выйти', fn: exitCar };
+  if (P.bird) return { label: 'Слезть с голубя', fn: dismountBird };
   // двери, машины, бабушки, и т.д.
   let best = null, bd = 1e9;
   const consider = (d, o) => { if (d < bd) { bd = d; best = o; } };
@@ -495,13 +496,24 @@ function getInteract() {
   const car = nearestCar(P.x, P.y, 64); if (car) consider(dist(P.x, P.y, car.x, car.y) - 30, { label: 'Сесть в ' + car.name, fn: () => enterCar(car) });
   for (const bn of BENCHES) { if (!bn.granny) continue; const d = dist(P.x, P.y, bn.x, bn.y); if (d < 90) consider(d - 20, { label: 'Бабушка', fn: () => { say([{ w: 'grandma', t: pick(GRANNY_LINES) }]); } }); }
   for (const p of G.peds) {
-    if (!p.alive || p.kind === 'pigeon') continue; const d = dist(P.x, P.y, p.x, p.y);
+    if (!p.alive) continue; const d = dist(P.x, P.y, p.x, p.y);
+    if (p.kind === 'pigeon') { if (d < 80) consider(d - 10, { label: 'Сесть на голубя 🕊 (шанс 1/10)', fn: () => tryRidePigeon(p) }); continue; }
     if (p.kind === 'cat' && d < 70) consider(d - 15, { label: 'Погладить кота', fn: () => { toast('Мяу! 🐱'); p.bubble = 'Мяу'; p.bubT = 1.5; } });
     if ((p.kind === 'man' || p.kind === 'woman') && !p.robbed && !p.special && !p.cop && !p.guard && d < 75) consider(d - 22, { label: S.cur === 'fist' ? 'Отобрать наличку 💵' : 'Ограбить прохожего 🔫', fn: () => robPed(p) });
     if (p.special && d < 110) consider(d - 30, { label: p.special.label, fn: p.special.fn });
   }
   if (S.hasGift && !S.giftOpened && S.q === 'return') consider(500, { label: 'Открыть подарок', fn: openGift });
   return best;
+}
+function tryRidePigeon(p) {
+  if (Math.random() < 0.1) { P.bird = { t: 40 }; p.far = true; p.alive = false; p.dieT = 99; toast('🕊 Получилось! Ты летишь на голубе (40 с). E — слезть'); sfx.ok(); }
+  else { p.fly = 4; p.bubble = 'Кр-р-р!'; p.bubT = 1.5; toast('Голубь вырвался и улетел. Шанс был 1/10 🕊'); sfx.hit(); }
+}
+function dismountBird() {
+  const b = P.bird; if (!b) return; P.bird = null;
+  const ok = (x, y) => landSDF(x, y) > 40 && !inBuilding(x, y, 18);
+  if (!ok(P.x, P.y)) for (let r = 30; r < 1200; r += 30) { let f = false; for (let a = 0; a < 6.28; a += 0.4) { const x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r; if (ok(x, y)) { P.x = x; P.y = y; f = true; break; } } if (f) break; }
+  toast('Ты приземлился'); sfx.ok();
 }
 function doAction() { const it = getInteract(); if (it && it.fn) it.fn(); }
 
@@ -531,8 +543,9 @@ function updateOutdoor(dt, mv) {
     P.x = c.x; P.y = c.y; if (c.hp <= 0) explodeCar(c);
     P.moving = Math.abs(c.speed) > 10; P.idleT = 0;
   } else {
-    const spd = 215 * (mv.m > 0 ? 1 : 0);
-    P.vx = mv.x * spd; P.vy = mv.y * spd; P.x += P.vx * dt; P.y += P.vy * dt; collideWorld(P, 16);
+    const spd = (P.bird ? 330 : 215) * (mv.m > 0 ? 1 : 0);
+    P.vx = mv.x * spd; P.vy = mv.y * spd; P.x += P.vx * dt; P.y += P.vy * dt;
+    if (P.bird) { P.x = clamp(P.x, 40, WORLD.w - 40); P.y = clamp(P.y, 40, WORLD.h - 40); P.bird.t -= dt; if (P.bird.t <= 0) dismountBird(); } else collideWorld(P, 16);
     P.moving = mv.m > 0.1; if (P.moving) { P.idleT = 0; if (P.shotT <= 0) P.face = P.vx >= 0 ? 1 : -1; } else P.idleT += dt;
   }
   // сущности
@@ -595,7 +608,8 @@ function heroFrame() {
   return P.moving ? IMG.walk[Math.floor(T * 10) % IMG.walk.length] : IMG.walk[8];
 }
 function drawHero(x, y, face) {
-  shadow(x, y, 26, 8); const bob = P.moving ? Math.abs(Math.sin(T * 12)) * 4 : 0;
+  shadow(x, y, P.bird ? 22 : 26, P.bird ? 6 : 8); const bob = P.moving ? Math.abs(Math.sin(T * 12)) * 4 : 0;
+  if (P.bird) { const lift = 64 + Math.sin(T * 6) * 4; spr('pigeon', x, y - lift + 34, 78, face < 0); y -= lift - 6; }
   ctx.save(); if (P.hitT > 0) ctx.globalAlpha = 0.6;
   if (P.punchT > 0 && S.cur === 'fist' && !P.car && IMG.punch && IMG.punch.width) { const n = 18, fw = IMG.punch.width / n, fh = IMG.punch.height, h = 100, w = fw * h / fh, k = Math.min(n - 1, Math.floor((1 - P.punchT / 0.42) * n)); ctx.save(); ctx.translate(x, y); if (face > 0) ctx.scale(-1, 1); ctx.drawImage(IMG.punch, k * fw, 0, fw, fh, -w * 0.6, -h, w, h); ctx.restore(); }
   else if (!drawEmote(x, y, face)) spr(heroFrame(), x, y - bob, 82, face < 0); ctx.restore();

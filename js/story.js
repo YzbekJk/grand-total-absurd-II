@@ -310,7 +310,7 @@ function kickDoor(b) {
 function mkRoom(b, o) { return Object.assign({ b, solids: [], items: [], npcs: [], deco: [], top: 44, parent: null, drops: [], floor: '#a88660', wall: '#d9c9a8', title: b ? b.name : '' }, o); }
 function enterInterior(b, floor) {
   G.lastOut = { x: b.front.x, y: b.front.y }; G.bullets = [];
-  SC = makeInterior(b, floor || 1); P.x = SC.spawn.x; P.y = SC.spawn.y; P.car = null; P.idleT = 0; sfx.ok();
+  SC = makeInterior(b, floor || 1); P.x = SC.spawn.x; P.y = SC.spawn.y; P.car = null; P.bird = null; P.idleT = 0; sfx.ok();
   if (S.guardActive && SC.b && SC.b.isHome) { S.guardActive = false; G.peds = G.peds.filter(p => !p.guard); toast('Охранник потерял тебя'); }
   if (SC.b && SC.b.isHome && S.hasBox && S.q === 'run_home') { S.guardActive = false; setQuest('open_box'); toast('Ты дома! Открой коробку на столе'); }
   UI.hud();
