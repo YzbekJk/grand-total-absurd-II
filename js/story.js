@@ -7,6 +7,11 @@ const PORTRAIT = { hero: 'assets/hero_idle/000.webp', grandma: 'assets/grandma.p
 const WHO = { hero: 'Ты', grandma: 'Бабушка', man: 'Прохожий', woman: 'Менеджер ПВЗ', cat: 'Кот', type1: 'Тип', type2: 'Тип 2', aunt: 'Тётка', guard: 'Охранник', voice: 'Голос в трубке', narrator: '' };
 let dlg = null, bigCb = null;
 function setT(id, v) { const e = $(id); if (e._v !== v) { e._v = v; e.textContent = v; } }
+const VOICE = { // f — тон, t — тембр, ms — скорость печати, every — звук каждые N букв, j — разброс высоты
+  hero: { f: 330, t: 'square', ms: 32, every: 2, j: 0.12 }, type1: { f: 190, t: 'square', ms: 36, every: 2, j: 0.2 }, type2: { f: 250, t: 'sawtooth', ms: 30, every: 2, j: 0.25 },
+  grandma: { f: 520, t: 'triangle', ms: 46, every: 2, j: 0.1 }, aunt: { f: 470, t: 'triangle', ms: 34, every: 2, j: 0.2 }, woman: { f: 440, t: 'triangle', ms: 34, every: 2, j: 0.15 },
+  man: { f: 230, t: 'square', ms: 34, every: 2, j: 0.15 }, guard: { f: 130, t: 'sawtooth', ms: 38, every: 2, j: 0.1 }, cat: { f: 820, t: 'sine', ms: 55, every: 3, j: 0.4, s: 200 },
+  voice: { f: 300, t: 'sine', ms: 30, every: 3, j: 0.05 }, narrator: { f: 0, t: 'sine', ms: 22, every: 9, j: 0 } };
 const UI = {
   anyOpen() { return dlg !== null || !$('title').classList.contains('hidden') || ['phone', 'shop', 'mapwrap', 'menu', 'cut', 'big', 'wheel', 'ewheel'].some(i => !$(i).classList.contains('hidden')); },
   dlgOpen() { return dlg !== null; },
@@ -14,11 +19,21 @@ const UI = {
   dlgShow() {
     const l = dlg.lines[dlg.i]; $('dlg').classList.remove('hidden');
     const src = PORTRAIT[l.w]; const im = $('dlgImg'); if (src) { im.src = src; im.style.display = ''; } else im.style.display = 'none';
-    $('dlgName').textContent = l.n || WHO[l.w] || ''; $('dlgText').textContent = l.t;
+    $('dlgName').textContent = l.n || WHO[l.w] || ''; this.type(l);
     const ch = $('dlgCh'); ch.innerHTML = ''; $('dlgHint').style.display = l.ch ? 'none' : '';
     if (l.ch) l.ch.forEach(c => { const b = document.createElement('button'); b.textContent = c.t; b.onclick = e => { e.stopPropagation(); if (!dlg) return; if (c.fn) c.fn(); if (c.say) dlg.lines.splice(dlg.i + 1, 0, ...c.say); UI.dlgNext(); }; ch.appendChild(b); });
   },
-  dlgNext() { if (!dlg) return; dlg.i++; if (dlg.i >= dlg.lines.length) { const d = dlg.done; dlg = null; $('dlg').classList.add('hidden'); if (d) d(); } else this.dlgShow(); },
+  type(l) { // печатная машинка со звуком голоса, как в Undertale
+    clearInterval(this._ty); const el = $('dlgText'), txt = String(l.t || ''), v = VOICE[l.w] || VOICE.narrator; let i = 0; dlg.typing = true; el.textContent = '';
+    this._ty = setInterval(() => {
+      if (!dlg) { clearInterval(this._ty); return; }
+      i++; el.textContent = txt.slice(0, i); const ch = txt[i - 1];
+      if (ch && /[\p{L}\p{N}]/u.test(ch) && i % v.every === 0 && v.f) beep(v.f * (1 + (Math.random() - 0.5) * v.j), 0.055, v.t, 0.045, v.s || 0);
+      if (i >= txt.length) { clearInterval(this._ty); dlg.typing = false; }
+    }, /[.,!?…]/.test(txt[0] || '') ? 40 : v.ms);
+    dlg.full = () => { clearInterval(this._ty); el.textContent = txt; dlg.typing = false; };
+  },
+  dlgNext() { if (!dlg) return; if (dlg.typing) { dlg.full(); return; } dlg.i++; if (dlg.i >= dlg.lines.length) { const d = dlg.done; dlg = null; $('dlg').classList.add('hidden'); if (d) d(); } else this.dlgShow(); },
   big(t, p, ok) { $('bigT').textContent = t; $('bigP').textContent = p; bigCb = ok || null; $('big').classList.remove('hidden'); },
   closeTop() { for (const i of ['ewheel', 'wheel', 'phone', 'shop', 'mapwrap', 'menu']) if (!$(i).classList.contains('hidden')) { $(i).classList.add('hidden'); return; } },
   hud() {
