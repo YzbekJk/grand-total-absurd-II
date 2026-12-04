@@ -587,7 +587,7 @@ function startGame(cont) {
   $('title').classList.add('hidden'); $('hud').classList.remove('hidden'); $('btns').classList.remove('hidden'); G.running = true;
   if (d && d.pos) { P.x = d.pos.x; P.y = d.pos.y; } else { const h = SPECIAL.home; P.x = h.front.x; P.y = h.front.y; }
   G.cam.x = P.x; G.cam.y = P.y;
-  if (!d || !S.seenIntro) { S.seenIntro = true; enterInterior(SPECIAL.home); toast('Подойди к бабушке и нажми E. Пистолет (12 патронов) — в круге оружия', 5); }
+  if (!d || !S.seenIntro) { S.seenIntro = true; enterInterior(SPECIAL.home); toast('Поговори с бабушкой', 5); }
   if (S.q === 'run_home' || S.q === 'open_box') { /* состояние сохранено */ }
   UI.hud(); saveGame();
 }
