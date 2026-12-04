@@ -499,7 +499,7 @@ function getInteract() {
   for (const bn of BENCHES) { if (!bn.granny) continue; const d = dist(P.x, P.y, bn.x, bn.y); if (d < 90) consider(d - 20, { label: 'Бабушка', fn: () => { say([{ w: 'grandma', t: pick(GRANNY_LINES) }]); } }); }
   for (const p of G.peds) {
     if (!p.alive) continue; const d = dist(P.x, P.y, p.x, p.y);
-    if (p.kind === 'pigeon') { if (d < 80) consider(d - 10, { label: 'Сесть на голубя 🕊 (шанс 1/10)', fn: () => tryRidePigeon(p) }); continue; }
+    if (p.kind === 'pigeon') { if (d < 80) consider(d - 10, { label: 'Сесть на голубя 🕊', fn: () => tryRidePigeon(p) }); continue; }
     if (p.kind === 'cat' && d < 70) consider(d - 15, { label: 'Погладить кота', fn: () => { toast('Мяу! 🐱'); p.bubble = 'Мяу'; p.bubT = 1.5; } });
     if ((p.kind === 'man' || p.kind === 'woman') && !p.robbed && !p.special && !p.cop && !p.guard && d < 75) consider(d - 22, { label: S.cur === 'fist' ? 'Отобрать наличку 💵' : 'Ограбить прохожего 🔫', fn: () => robPed(p) });
     if (p.special && d < 110) consider(d - 30, { label: p.special.label, fn: p.special.fn });
@@ -508,8 +508,7 @@ function getInteract() {
   return best;
 }
 function tryRidePigeon(p) {
-  if (Math.random() < 0.1) { P.bird = { t: 40 }; p.far = true; p.alive = false; p.dieT = 99; toast('🕊 Получилось! Ты летишь на голубе (40 с). E — слезть'); sfx.ok(); }
-  else { p.fly = 4; p.bubble = 'Кр-р-р!'; p.bubT = 1.5; toast('Голубь вырвался и улетел. Шанс был 1/10 🕊'); sfx.hit(); }
+  { P.bird = { t: 40 }; p.far = true; p.alive = false; p.dieT = 99; toast('🕊 Получилось! Ты летишь на голубе (40 с). E — слезть'); sfx.ok(); }
 }
 function dismountBird() {
   const b = P.bird; if (!b) return; P.bird = null;
