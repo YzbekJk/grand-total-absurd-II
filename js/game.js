@@ -608,13 +608,30 @@ function heroFrame() {
   if (!IMG.walk.length) return null;
   return P.moving ? IMG.walk[Math.floor(T * 10) % IMG.walk.length] : IMG.walk[8];
 }
+function drawGunShape(k) { // оружие, нарисованное кодом; ствол смотрит вправо (+x)
+  const rr = (x, y, w, h, r, c) => { ctx.fillStyle = c; roundRect(x, y, w, h, r); ctx.fill(); };
+  ctx.lineWidth = 1.5; ctx.strokeStyle = '#000';
+  if (k === 'pistol') {
+    rr(10, 6, 9, 16, 2, '#6b3f1f'); ctx.save(); ctx.translate(8, 2); ctx.rotate(0.22); rr(0, 3, 9, 16, 2, '#6b3f1f'); ctx.restore();      // рукоять
+    rr(10, -6, 28, 10, 2, '#9aa3ad'); ctx.strokeRect(10, -6, 28, 10); rr(10, -6, 28, 3.5, 1.5, '#cfd6dc');                                // затвор
+    rr(36, -4, 7, 5, 1, '#2b2f33'); ctx.fillStyle = '#2b2f33'; ctx.fillRect(14, -9, 3, 3); ctx.fillRect(34, -9, 3, 3);                       // дуло и прицел
+    ctx.strokeStyle = '#2b2f33'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(21, 7, 4.5, 0.1, Math.PI * 0.95); ctx.stroke();               // скоба
+  } else if (k === 'smg') {
+    rr(2, -3, 14, 9, 2, '#3a3f45'); rr(16, -7, 28, 11, 2, '#4b5259'); ctx.strokeRect(16, -7, 28, 11); rr(44, -5, 16, 5, 1, '#22262a');       // приклад, корпус, ствол
+    rr(24, 4, 8, 20, 2, '#22262a'); ctx.strokeRect(24, 4, 8, 20); rr(16, 4, 7, 12, 2, '#6b3f1f'); rr(18, -10, 12, 3, 1, '#22262a');           // магазин, рукоять, прицел
+    ctx.fillStyle = '#9aa3ad'; ctx.fillRect(34, -5, 6, 2);
+  } else {
+    rr(-4, -2, 20, 9, 3, '#7a4a22'); ctx.strokeRect(-4, -2, 20, 9); rr(16, -6, 24, 8, 2, '#4b5259'); rr(18, 2, 20, 6, 3, '#7a4a22');       // приклад, ствольная коробка, цевьё
+    rr(40, -5, 28, 4, 1, '#2b2f33'); rr(40, 0, 28, 3, 1, '#22262a'); ctx.fillStyle = '#cfd6dc'; ctx.fillRect(66, -6, 3, 3);                 // стволы, мушка
+  }
+}
 function drawHero(x, y, face) {
   shadow(x, y, P.bird ? 22 : 26, P.bird ? 6 : 8); const bob = P.moving ? Math.abs(Math.sin(T * 12)) * 4 : 0;
   if (P.bird) { const lift = 64 + Math.sin(T * 6) * 4; spr('pigeon', x, y - lift + 34, 78, face < 0); y -= lift - 6; }
   ctx.save(); if (P.hitT > 0) ctx.globalAlpha = 0.6;
   if (P.punchT > 0 && S.cur === 'fist' && !P.car && IMG.punch && IMG.punch.width) { const n = 50, fw = IMG.punch.width / n, fh = IMG.punch.height, h = 100, w = fw * h / fh, k = Math.min(n - 1, Math.floor((1 - P.punchT / 1.3) * n)); ctx.save(); ctx.translate(x, y); if (face > 0) ctx.scale(-1, 1); ctx.drawImage(IMG.punch, k * fw, 0, fw, fh, -w * 0.6, -h, w, h); ctx.restore(); }
   else if (!drawEmote(x, y, face)) spr(heroFrame(), x, y - bob, 82, face < 0); ctx.restore();
-  if (S.cur !== 'fist' && P.shotT > 0 || (S.cur !== 'fist' && !SC)) { const aw = aimWorld(); let a = (IN.aim || IN.mouseDown) && aw ? Math.atan2(aw.y - (y - 30), aw.x - x) : (face > 0 ? 0 : Math.PI); if (S.cur !== 'fist') { ctx.save(); ctx.translate(x, y - 28); ctx.rotate(a); ctx.fillStyle = '#222'; ctx.fillRect(10, -3, S.cur === 'pistol' ? 16 : 28, 6); ctx.restore(); } }
+  if (S.cur !== 'fist' && P.shotT > 0 || (S.cur !== 'fist' && !SC)) { const aw = aimWorld(); let a = (IN.aim || IN.mouseDown) && aw ? Math.atan2(aw.y - (y - 30), aw.x - x) : (face > 0 ? 0 : Math.PI); if (S.cur !== 'fist') { ctx.save(); ctx.translate(x, y - 28); ctx.rotate(a); if (Math.cos(a) < 0) ctx.scale(1, -1); ctx.translate(8, 0); ctx.scale(1.45, 1.45); drawGunShape(S.cur); ctx.restore(); } }
   if (S.hasBox && !SC) { ctx.fillStyle = '#c99a5b'; ctx.fillRect(x - 16, y - 40, 32, 24); ctx.strokeStyle = '#7b5a2c'; ctx.lineWidth = 2; ctx.strokeRect(x - 16, y - 40, 32, 24); ctx.fillStyle = '#e8d3a8'; ctx.fillRect(x - 3, y - 40, 6, 24); }
 }
 function drawPed(p) {
