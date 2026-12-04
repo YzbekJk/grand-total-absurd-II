@@ -759,6 +759,7 @@ function miniDraw() {
   for (const p of G.peds) { if (!p.alive || !(p.cop || p.guard)) continue; const x = X(p.x), y = Y(p.y); if (Math.hypot(x - n / 2, y - n / 2) > n / 2 - 4) continue; c.fillStyle = p.cop ? '#3d6bff' : '#ff9d00'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); }
   const edge = (x, y, col, r, ic2) => { let dx = (x - P.x) * k, dy = (y - P.y) * k; const d = Math.hypot(dx, dy), m = n / 2 - r - 4; if (d > m) { dx *= m / d; dy *= m / d; } c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(n / 2 + dx, n / 2 + dy, r, 0, 7); c.fill(); c.stroke(); if (ic2) { c.fillStyle = '#000'; c.font = '700 11px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ic2, n / 2 + dx, n / 2 + dy + 1); } };
   const q = questTarget(); if (q) edge(q.x, q.y, '#ffd23f', 8, '!');
+  if (SPECIAL.home) edge(SPECIAL.home.front.x, SPECIAL.home.front.y, '#2ee66b', 7, '⌂');
   if (S.waypoint) edge(S.waypoint.x, S.waypoint.y, '#ff3b6b', 7, '');
   const ang = P.car ? P.car.ang : (Math.abs(P.vx) + Math.abs(P.vy) > 8 ? Math.atan2(P.vy, P.vx) : (P.face < 0 ? Math.PI : 0)); c.save(); c.translate(n / 2, n / 2); c.rotate(ang);
   c.fillStyle = '#ff2d55'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(11, 0); c.lineTo(-7, 7); c.lineTo(-3, 0); c.lineTo(-7, -7); c.closePath(); c.fill(); c.stroke(); c.restore();

@@ -660,7 +660,17 @@ function drawFx() {
     ctx.globalAlpha = 1;
   }
 }
+function drawHomeNav() { // зелёный навигатор: стрелка вокруг героя, всегда показывает на дом
+  const h = SPECIAL.home && SPECIAL.home.front; if (!h || SC) return; const d = dist(P.x, P.y, h.x, h.y); if (d < 140) return;
+  const a = Math.atan2(h.y - P.y, h.x - P.x), cx = P.x, cy = P.y - 36, r = 78 + Math.sin(T * 4) * 3;
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.translate(r, 0);
+  ctx.shadowColor = '#000a'; ctx.shadowBlur = 6; ctx.fillStyle = '#2ee66b'; ctx.strokeStyle = '#06461d'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-10, -15); ctx.lineTo(-3, 0); ctx.lineTo(-10, 15); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.font = '800 13px system-ui'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#06461d'; ctx.fillStyle = '#b6ffcd';
+  const tx = cx + Math.cos(a) * (r + 44), ty = cy + Math.sin(a) * (r + 44) + 4, t = '🏠 ' + Math.round(d / 10) + ' м'; ctx.strokeText(t, tx, ty); ctx.fillText(t, tx, ty); ctx.restore();
+}
 function drawMarkers(L, Tt, Rr, B) {
+  drawHomeNav();
   const marks = []; if (S.waypoint) marks.push({ x: S.waypoint.x, y: S.waypoint.y, c: '#ff3b6b', t: 'pin' });
   const q = questTarget(); if (q) marks.push({ x: q.x, y: q.y, c: '#ffe45e', t: 'exclaim' });
   for (const m of marks) {
