@@ -220,12 +220,12 @@ function updPlayerCar(c, dt) {
   const stIn = ((K.KeyD || K.ArrowRight || CI.r) ? 1 : 0) - ((K.KeyA || K.ArrowLeft || CI.l) ? 1 : 0);
   const hb = !!(K.ShiftLeft || K.ShiftRight || CI.hb), nitWant = !!(K.Space || CI.nit);
   c.str = (c.str || 0) + (stIn - (c.str || 0)) * Math.min(1, dt * 16); c.vl = c.vl || 0; if (c.nit === undefined) c.nit = 1;
-  const nitOn = nitWant && c.nit > 0.04 && c.speed > 40;
+  const nitOn = nitWant && c.nit > 0.04 && c.speed > -20;
   c.nit = nitOn ? Math.max(0, c.nit - dt * 0.4) : Math.min(1, c.nit + dt * 0.1); c.nitOn = nitOn; c.brkOn = false;
   const maxv = sp.max * (nitOn ? 1.5 : 1), acc = sp.acc * (nitOn ? 2.4 : 1); let vf = c.speed;
   if (hb) { vf -= Math.sign(vf) * Math.min(Math.abs(vf), 380 * dt); c.brkOn = true; }
   else if (back) { if (vf > 5) { vf -= Math.min(vf, 1000 * dt); c.brkOn = true; } else vf += clamp(-sp.max * 0.45 - vf, -sp.acc * 0.8 * dt, sp.acc * 0.8 * dt); }
-  else if (gas) { const a = vf < -5 ? acc * 2.2 : acc; vf += clamp(maxv - vf, -a * dt, a * dt); }
+  else if (gas || nitOn) { const a = vf < -5 ? acc * 2.2 : acc; vf += clamp(maxv - vf, -a * dt, a * dt); }
   else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 260 * dt);
   const fast = 1 - 0.25 * clamp(Math.abs(vf) / sp.max, 0, 1), yaw = c.str * sp.turn * 1.45 * clamp(vf / 60, -1, 1) * fast * (hb ? 1.6 : 1) * dt;
   c.ang += yaw;
