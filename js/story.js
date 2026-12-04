@@ -442,7 +442,15 @@ function makeShop(b) {
   solid(sc, 20, 60, 90, 260, '#2a2a2a', k === 'gun' ? 'Витрина' : 'Стеллаж', ''); solid(sc, 530, 60, 90, 260, '#2a2a2a', k === 'pvz' ? 'Ячейки' : 'Стеллаж', '');
   const cashier = { kind: k === 'pvz' ? 'woman' : (b.id % 2 ? 'man' : 'woman'), x: 320, y: 120, alive: true, hp: 45, face: 1, static: true, role: 'cashier', vx: 0, vy: 0, bubT: 0, shotT: 0 }; sc.npcs.push(cashier);
   addItem(sc, 320, 190, 80, () => k === 'pvz' && S.q === 'job' ? 'Поговорить с менеджером' : cashier.alive ? (k === 'bank' ? 'Банк: касса' : k === 'police' ? 'Дежурный' : 'Купить / Ограбить') : 'Забрать из кассы', () => shopUse(b, sc, cashier));
+  if (k !== 'police') { // касса за прилавком: чтобы забрать деньги, надо обойти прилавок
+    sc.deco.push({ x: 396, y: 84, w: 54, h: 40, col: '#7a8a96', label: 'Касса', icon: 'cash', register: true });
+    addItem(sc, 424, 104, 52, () => cashier.alive && !(G.thr && G.thr[b.id]) ? 'Тихо взять из кассы 💰' : 'Забрать деньги из кассы 💰', () => takeRegister(b, sc, cashier), () => S.robbed[b.id] !== S.day);
+  }
   if (k === 'bank') { solid(sc, 540, 330, 60, 60, '#1f9d55', 'Банкомат', 'atm'); addItem(sc, 520, 360, 60, 'Банкомат: положить на счёт', () => bankModal(b, sc, cashier)); }
+  if (k === 'bank' || (k === 'shop' && b.id % 2)) {
+    if (k === 'shop') solid(sc, 540, 330, 60, 60, '#1f9d55', 'Банкомат', 'atm');
+    addItem(sc, 570, 316, 46, 'Взломать банкомат 🔓', () => hackAtm(b, sc), () => S.robbed[b.id + ':atm'] !== S.day);
+  }
   if (k === 'pvz') {
     const guard = { kind: 'man', x: 500, y: 320, alive: true, hp: 90, face: -1, static: true, role: 'guard', vx: 0, vy: 0, bubT: 0, shotT: 0, guardTag: true }; sc.npcs.push(guard); sc.guard = guard; guard.onDie = () => { S.guardActive = false; };
     for (let i = 0; i < 3; i++) { sc.deco.push({ x: 40, y: 80 + i * 80, w: 50, h: 36, col: '#c99a5b', label: '', icon: 'box', box: true }); addItem(sc, 110, 98 + i * 80, 52, 'Взять коробку 📦', () => takeBox(sc, guard), () => S.q === 'steal' && !S.hasBox); }
@@ -458,7 +466,7 @@ function takeBox(sc, guard) {
 function shopUse(b, sc, cashier) {
   const k = b.kind;
   if (k === 'pvz' && S.q === 'job') return interview();
-  if (!cashier.alive) { const amt = rint(100, 500); S.cash += amt; toast('Ты забрал деньги из кассы: +' + amt + ' ₽'); sfx.coin(); sc.npcs = sc.npcs.filter(n => n !== cashier); sc.items = sc.items.filter(i => i.fn.toString().indexOf('shopUse') < 0 || true); UI.hud(); return; }
+  if (!cashier.alive) { toast('Касса за прилавком — обойди его и забери деньги'); return; }
   if (k === 'bank') return bankModal(b, sc, cashier);
   const robRow = () => ({ t: '🔫 Ограбить кассу', s: S.cur === 'fist' ? 'нужно оружие в руках' : S.robbed[b.id] === S.day ? 'касса пуста' : 'будет розыск!', btns: [{ t: 'Ограбить', cls: 'rob', fn: () => robShop(b, sc, cashier) }] });
   if (k === 'police') { UI.shop({ title: '👮 Полиция', build: () => ({ info: 'Розыск: ' + (S.wanted > 0 ? '⭐'.repeat(Math.ceil(S.wanted)) : 'нет') + '   Наличные: ' + S.cash + ' ₽', rows: [{ t: 'Заплатить штраф', s: '400 ₽ — снять розыск', btns: [{ t: 'Заплатить', dis: S.wanted <= 0 || S.cash < 400, fn: () => { S.cash -= 400; S.wanted = 0; G.peds = G.peds.filter(p => !p.cop); toast('Розыск снят'); } }] }] }) }); return; }
@@ -469,12 +477,27 @@ function shopUse(b, sc, cashier) {
   const items = SHOP_ITEMS[k];
   UI.shop({ title: (k === 'shop' ? '🛒 Продукты' : k === 'cafe' ? '🌯 Шаурма у Ашота' : '💊 Аптека'), build: () => ({ info: 'Наличные: ' + S.cash + ' ₽   HP: ' + Math.round(S.hp), rows: [...items.map(it => ({ t: it.n, s: '+' + it.heal + ' HP', btns: [{ t: it.p + ' ₽', dis: S.cash < it.p || S.hp >= 100, fn: () => { S.cash -= it.p; S.hp = Math.min(100, S.hp + it.heal); sfx.ok(); } }] })), robRow()] }) });
 }
-function robShop(b, sc, cashier) {
+const ROB_RANGE = { bank: [900, 4200], gun: [500, 1800], pvz: [200, 700], shop: [150, 800], cafe: [100, 500], pharm: [150, 600] };
+function robShop(b, sc, cashier) { // угроза кассиру: деньги придётся забрать из кассы за прилавком
   if (S.cur === 'fist') { toast('Сначала выбери оружие в круге 🔫'); setTimeout(() => UI.openWheel(), 700); return; }
   if (S.robbed[b.id] === S.day) { toast('Касса уже пуста'); return; }
-  const rg = { bank: [900, 4200], gun: [500, 1800], pvz: [200, 700], shop: [150, 800], cafe: [100, 500], pharm: [150, 600] }[b.kind] || [100, 300];
-  const amt = rint(rg[0], rg[1]); S.robbed[b.id] = S.day; S.cash += amt; crime(b.kind === 'bank' ? 3 : 2); sfx.alarm(); sfx.coin();
-  $('shop').classList.add('hidden'); toast('💰 ОГРАБЛЕНИЕ! +' + amt + ' ₽ — беги, пока не приехала полиция!'); cashier.bubble = 'Не стреляй!'; cashier.bubT = 3; UI.hud();
+  G.thr = G.thr || {}; if (G.thr[b.id]) { toast('Касса за прилавком — обойди его!'); return; } G.thr[b.id] = true;
+  crime(b.kind === 'bank' ? 3 : 2); sfx.alarm(); $('shop').classList.add('hidden'); cashier.bubble = 'Не стреляй! Касса — там!'; cashier.bubT = 4; cashier.face = 1;
+  toast('🔫 Кассир испугался! Обойди прилавок и забери деньги из кассы 💰');
+}
+function takeRegister(b, sc, cashier) {
+  if (S.robbed[b.id] === S.day) { toast('Касса уже пуста'); return; }
+  const rg = ROB_RANGE[b.kind] || [100, 300], quiet = cashier.alive && !(G.thr && G.thr[b.id]);
+  const amt = rint(rg[0], rg[1]) * (quiet ? 0.5 : 1) | 0; S.robbed[b.id] = S.day; S.cash += amt; sfx.coin(); UI.hud();
+  if (quiet) { crime(1.5); sfx.alarm(); cashier.bubble = 'Эй! Ты что делаешь?! Полиция!'; cashier.bubT = 3; toast('💰 +' + amt + ' ₽ — кассир тебя заметил! Беги!'); }
+  else { if (cashier.alive) { crime(0.5); } toast('💰 Касса вскрыта! +' + amt + ' ₽ — беги, пока не приехала полиция!'); }
+}
+function hackAtm(b, sc) {
+  if (S.robbed[b.id + ':atm'] === S.day) { toast('Банкомат уже пуст'); return; }
+  if ((S.picks | 0) < 1) { toast('🔒 Нужна отмычка — их продают в оружейном «БАХ»'); sfx.hit(); return; }
+  S.picks--; sfx.alarm(); crime(1.5);
+  if (Math.random() < 0.3) { toast('🗝 Отмычка сломалась! Осталось: ' + S.picks); UI.hud(); return; }
+  S.robbed[b.id + ':atm'] = S.day; const a = rint(400, 1500); S.cash += a; toast('🏧 Банкомат вскрыт! +' + a + ' ₽ (отмычек: ' + S.picks + ')'); sfx.coin(); UI.hud();
 }
 function isWanted() { return S.wanted >= 0.999; }
 function bankModal(b, sc, cashier) {
