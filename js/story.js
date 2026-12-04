@@ -222,9 +222,35 @@ function meetCheck() {
 }
 function ensureTypes() {
   if (G.types && G.types.t1.alive !== undefined && G.peds.includes(G.types.t1)) return;
-  const m = SPECIAL.meet; const mk = (k, x) => { const p = mkPed(k, x, m.y); p.invul = true; p.static = true; p.hp = 1e9; p.face = x < m.x ? 1 : -1; return p; };
-  const t1 = mk('type1', m.x - 40), t2 = mk('type2', m.x + 40); t2.special = { label: 'Поговорить', fn: () => typesTalk() };
+  const m = SPECIAL.meet; if (dist(P.x, P.y, m.x, m.y) > 900) return; const mk = (k, x, sx) => { const p = mkPed(k, sx, m.y); p.invul = true; p.static = true; p.hp = 1e9; p.face = x < m.x ? 1 : -1; p.cine = true; p.go = { x, y: m.y, sp: 95, t: 12 }; return p; };
+  // они подходят к месту встречи с разных сторон
+  const t1 = mk('type1', m.x - 40, m.x - 520), t2 = mk('type2', m.x + 40, m.x + 520); t2.special = { label: 'Поговорить', fn: () => typesTalk() };
+  t1.bubble = '…'; t1.bubT = 3; t2.bubble = 'Идёт!'; t2.bubT = 2.5;
   G.peds.push(t1, t2); G.types = { t1, t2 };
+}
+/* ролик: актёры подходят к игроку, во время реплик «разговаривают», потом уходят */
+const ACTOR = { type1: 1, type2: 1, aunt: 1, guard: 1, grandma: 1, man: 1, woman: 1 };
+function cineSay(lines, done) {
+  const who = [...new Set((lines || []).map(l => l.w).filter(w => ACTOR[w]))].slice(0, 3);
+  if (SC || !who.length) { say(lines, done); return; }
+  const acts = who.map((k, i) => {
+    const a0 = rnd(0, 6.28) , side = (i - (who.length - 1) / 2) * 90, px = P.x + Math.cos(a0) * 420, py = P.y + Math.sin(a0) * 420;
+    let sx = px, sy = py; for (let t = 0; t < 30 && (landSDF(sx, sy) < 60 || inBuilding(sx, sy, 20)); t++) { const a = rnd(0, 6.28), r = rnd(250, 520); sx = P.x + Math.cos(a) * r; sy = P.y + Math.sin(a) * r; }
+    const p = mkPed(k === 'woman' ? 'woman' : k, sx, sy); p.invul = true; p.hp = 1e9; p.cine = true; p.static = true; p.cash = 0;
+    let tx = P.x + (P.face >= 0 ? 90 : -90) + side, ty = P.y + 30 + i * 8; if (inBuilding(tx, ty, 16) || landSDF(tx, ty) < 40) { tx = P.x - 70 + side; ty = P.y + 10; }
+    p.go = { x: tx, y: ty, sp: 130, t: 6 }; G.peds.push(p); return p;
+  });
+  const start = T; let began = false;
+  const iv = setInterval(() => {
+    if (began) return;
+    if (acts.every(p => !p.go) || T - start > 7 || !G.running) {
+      began = true; clearInterval(iv); acts.forEach(p => { p.talk = true; p.face = P.x > p.x ? 1 : -1; p.go = null; });
+      say(lines, () => {
+        acts.forEach((p, i) => { p.talk = false; p.bubble = ['Ну всё, пока!', 'Увидимся', '…'][i % 3]; p.bubT = 2; const a = Math.atan2(p.y - P.y, p.x - P.x) + (i - 1) * 0.5; p.go = { x: p.x + Math.cos(a) * 700, y: p.y + Math.sin(a) * 700, sp: 120, t: 6, cb: q => { q.far = true; } }; });
+        if (done) done();
+      });
+    }
+  }, 150);
 }
 function typesTalk() {
   if (S.q === 'meet') startMeet(); else if (S.q === 'return') returnTalk();
@@ -233,9 +259,10 @@ function typesTalk() {
   else say([{ w: 'type2', t: 'Заданий пока нет. Разраб ленивый.' }]);
 }
 function startMeet() {
+  const ts = G.types; if (ts) { [ts.t1, ts.t2].forEach(p => { p.talk = true; p.face = P.x > p.x ? 1 : -1; }); }
   say([{ w: 'type2', t: 'ну что привет' }, { w: 'hero', t: 'Привет' }, { w: 'type2', t: 'Смотри если хочешь денег то у меня для тебя есть 1 задание' }, { w: 'hero', t: 'Какое?' },
   { w: 'type2', t: 'Смотри на улице щавеля дом 5 квартира 333 живёт тетка, ей надо отдать этот подарок' }, { w: 'narrator', t: '(Тип 2 протягивает тебе подарок 🎁)' }],
-    () => { S.hasGift = true; S.giftOpened = false; setQuest('deliver'); toast('🎁 Получен подарок'); sfx.ok(); });
+    () => { if (ts) [ts.t1, ts.t2].forEach((p, i) => { p.talk = false; p.bubble = i ? 'Удачи!' : '…'; p.bubT = 2; }); S.hasGift = true; S.giftOpened = false; setQuest('deliver'); toast('🎁 Получен подарок'); sfx.ok(); });
 }
 function returnTalk() { nvIntro(); }
 function openGift() {
@@ -683,7 +710,7 @@ function miniBuild() {
   return cv;
 }
 function miniDraw() {
-  const show = !SC && !MINI_OFF; if (mini.style.display !== (show ? 'block' : 'none')) mini.style.display = show ? 'block' : 'none'; if (!show) return;
+  const show = !SC && !MINI_OFF && !UI.anyOpen(); if (mini.style.display !== (show ? 'block' : 'none')) mini.style.display = show ? 'block' : 'none'; if (!show) return;
   if (!miniBase) miniBase = miniBuild();
   const n = mini.width, c = mnx, k = n / 2 / MR; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, n, n);
   c.save(); c.beginPath(); c.arc(n / 2, n / 2, n / 2, 0, 7); c.clip(); c.fillStyle = '#1f6aa5'; c.fillRect(0, 0, n, n);

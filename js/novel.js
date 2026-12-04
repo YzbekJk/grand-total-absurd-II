@@ -131,14 +131,14 @@ const NVA = {
 const nvArc = () => NVA[NV().arc];
 const nvMis = () => { const a = nvArc(); return a ? a.m[NV().i] : null; };
 function nvKick() {
-  const a = nvArc(); if (!a) return; say(a.kick, () => nvStart());
+  const a = nvArc(); if (!a) return; cineSay(a.kick, () => nvStart());
 }
 function nvStart() {
   const n = NV(), m = nvMis(); if (!m) return; S.q = 'nv'; n.st = {}; const st = m.step;
   if (st.wanted) { S.wanted = Math.max(S.wanted, st.wanted); G.lastCrime = T; }
   if (st.k === 'items') n.st = { got: [], tt: 0 };
   nvWaypoint(); UI.hud(); saveGame();
-  if (m.intro) say(m.intro);
+  if (m.intro) cineSay(m.intro);
 }
 function nvTargets() {   // [{x,y}] — цели текущего шага
   const m = nvMis(); if (!m) return []; const st = m.step, n = NV();
@@ -170,7 +170,7 @@ function nvDone() {
   if (m.reward) { S.cash += m.reward; toast('✅ Миссия выполнена +' + m.reward + ' ₽'); sfx.coin(); } else toast('✅ Миссия выполнена'); UI.hud();
   S.q = 'nv_wait'; S.waypoint = null;
   const next = () => { if (final) { n.done = true; S.q = 'end'; S.waypoint = null; UI.big('🐷 Конец ветки', 'Ты прошёл эту историю. Сюжет продолжится в следующем релизе!\nА пока — гуляй, грабь, катайся и танцуй.', () => { }); saveGame(); } else { n.i++; nvStart(); } };
-  if (m.outro) say(m.outro, next); else next();
+  if (m.outro) cineSay(m.outro, next); else next();
 }
 function nvAt(key, r, inside) {
   const p = nvPos(key); if (inside) return !!(SC && SC.b && (key === 'home' ? SC.b.isHome : SC.b.kind === key));

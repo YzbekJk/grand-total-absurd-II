@@ -300,6 +300,10 @@ function spawnPeds() {
 }
 function updPed(p, dt) {
   if (!p.alive) { p.dieT += dt; return; }
+  if (p.go) { const dx = p.go.x - p.x, dy = p.go.y - p.y, d = Math.hypot(dx, dy), sp = p.go.sp || 120;
+    if (d < 10 || (p.go.t -= dt) < 0) { const cb = p.go.cb; p.go = null; p.vx = p.vy = 0; p.face = P.x > p.x ? 1 : -1; if (cb) cb(p); }
+    else { p.vx = dx / d * sp; p.vy = dy / d * sp; p.face = p.vx > 0 ? 1 : -1; p.x += p.vx * dt; p.y += p.vy * dt; if (landSDF(p.x, p.y) < 20) p.go.t -= dt * 4; }
+    return; }
   if (p.static) return;
   p.timer -= dt; p.bubT -= dt; p.shotT -= dt;
   const pdx = P.x - p.x, pdy = P.y - p.y, pd = Math.hypot(pdx, pdy);
@@ -596,11 +600,11 @@ function drawPed(p) {
   const x = p.x, y = p.y;
   if (!p.alive) { shadow(x, y, 22, 7); const k = p.kind === 'cop' ? 'man' : p.kind === 'guard' ? 'man' : p.kind; spr(k, x, y + 10, SPR_H[p.kind] * 0.55, p.face < 0, Math.max(0.2, 1 - p.dieT / 5), Math.PI / 2 * p.face); drawIcon(ctx, 'dizzy', x, y - 36 + Math.sin(T * 8) * 3, 22); return; }
   const base = p.kind === 'cop' ? 'man' : p.kind === 'guard' ? 'man' : p.kind; const h = SPR_H[p.kind] || 96;
-  const bob = (Math.abs(p.vx) + Math.abs(p.vy) > 5) ? Math.abs(Math.sin(T * (p.flee > 0 || p.cop ? 14 : 8) + p.x)) * 4 : 0;
+  const bob = (Math.abs(p.vx) + Math.abs(p.vy) > 5) ? Math.abs(Math.sin(T * (p.go ? 11 : p.flee > 0 || p.cop ? 14 : 8) + p.x)) * 4 : p.talk ? Math.abs(Math.sin(T * 9 + p.x)) * 5 : 0;
   const fly = p.kind === 'pigeon' && p.fly > 0 ? 30 + Math.sin(T * 20) * 5 : 0;
   shadow(x, y, h * 0.22, 6);
   ctx.save(); if (p.shotT > 0) ctx.globalAlpha = 0.6;
-  spr(base, x, y - bob - fly, h, p.face < 0); ctx.restore();
+  spr(base, x, y - bob - fly, h, p.face < 0, 1, p.talk ? Math.sin(T * 7 + p.x) * 0.07 : 0); ctx.restore();
   if (p.cop) { ctx.fillStyle = '#1b2f78'; roundRect(x - 22, y - h - 8 - bob, 44, 16, 5); ctx.fill(); ctx.fillStyle = '#ffe45e'; ctx.fillRect(x - 5, y - h - 4 - bob, 10, 6); ctx.fillStyle = '#fff'; ctx.font = '700 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('ПОЛИЦИЯ', x, y - h - 16 - bob); }
   if (p.guard) { ctx.fillStyle = '#c4122f'; roundRect(x - 24, y - h - 8 - bob, 48, 16, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('ОХРАНА', x, y - h - 14 - bob); }
   if (p.special) drawIcon(ctx, 'talk', x, y - h - 16 + Math.sin(T * 5) * 3, 26);
