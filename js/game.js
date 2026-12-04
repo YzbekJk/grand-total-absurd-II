@@ -404,12 +404,14 @@ function aimWorld() {
   const z = G.zoom; return { x: (sp.x - VW / 2) / z + G.cam.x, y: (sp.y - VH / 2) / z + G.cam.y };
 }
 function firing() { return !!IN.aim || IN.mouseDown || (IN.btn && S.cur === 'fist' && !P.car) || (keys.Space && !P.car); }
+function punchHit() {
+  sfx.punch(); const f = P.face >= 0 ? 1 : -1;
+  for (const p of (SC ? SC.npcs : G.peds)) { if (!p.alive) continue; const dx = (p.x - P.x) * f, dy = p.y - P.y; if (dx > -14 && dx < 78 && Math.abs(dy) < 44) { hurtNpc(p, 14, 'p', f, 0); if (!p.alive && SC) SCnpcDied(p); } }
+}
 function tryShoot(dt) {
-  P.fireT -= dt; P.punchT = Math.max(0, (P.punchT || 0) - dt); if (!firing() || P.fireT > 0) return;
+  P.fireT -= dt; P.punchT = Math.max(0, (P.punchT || 0) - dt); if (P.hit2 > 0 && (P.hit2 -= dt) <= 0 && S.cur === 'fist' && !P.car) punchHit(); if (!firing() || P.fireT > 0) return;
   if (S.cur === 'fist') { // кулак: без прицела, бьёт в ту сторону, куда смотрит герой (куда шёл)
-    if (P.car) return; P.fireT = 0.45; P.punchT = 0.42; sfx.punch(); const f = P.face >= 0 ? 1 : -1;
-    for (const p of (SC ? SC.npcs : G.peds)) { if (!p.alive) continue; const dx = (p.x - P.x) * f, dy = p.y - P.y; if (dx > -14 && dx < 78 && Math.abs(dy) < 44) { hurtNpc(p, 14, 'p', f, 0); if (!p.alive && SC) SCnpcDied(p); } }
-    return;
+    if (P.car) return; P.fireT = 0.7; P.punchT = 1.3; P.hit2 = 0.55; punchHit(); return;
   }
   let aw = IN.aim || IN.mouseDown ? aimWorld() : null;
   if (!aw) { // клавиша Space — стрелять в сторону взгляда / мыши
@@ -611,7 +613,7 @@ function drawHero(x, y, face) {
   shadow(x, y, P.bird ? 22 : 26, P.bird ? 6 : 8); const bob = P.moving ? Math.abs(Math.sin(T * 12)) * 4 : 0;
   if (P.bird) { const lift = 64 + Math.sin(T * 6) * 4; spr('pigeon', x, y - lift + 34, 78, face < 0); y -= lift - 6; }
   ctx.save(); if (P.hitT > 0) ctx.globalAlpha = 0.6;
-  if (P.punchT > 0 && S.cur === 'fist' && !P.car && IMG.punch && IMG.punch.width) { const n = 18, fw = IMG.punch.width / n, fh = IMG.punch.height, h = 100, w = fw * h / fh, k = Math.min(n - 1, Math.floor((1 - P.punchT / 0.42) * n)); ctx.save(); ctx.translate(x, y); if (face > 0) ctx.scale(-1, 1); ctx.drawImage(IMG.punch, k * fw, 0, fw, fh, -w * 0.6, -h, w, h); ctx.restore(); }
+  if (P.punchT > 0 && S.cur === 'fist' && !P.car && IMG.punch && IMG.punch.width) { const n = 50, fw = IMG.punch.width / n, fh = IMG.punch.height, h = 100, w = fw * h / fh, k = Math.min(n - 1, Math.floor((1 - P.punchT / 1.3) * n)); ctx.save(); ctx.translate(x, y); if (face > 0) ctx.scale(-1, 1); ctx.drawImage(IMG.punch, k * fw, 0, fw, fh, -w * 0.6, -h, w, h); ctx.restore(); }
   else if (!drawEmote(x, y, face)) spr(heroFrame(), x, y - bob, 82, face < 0); ctx.restore();
   if (S.cur !== 'fist' && P.shotT > 0 || (S.cur !== 'fist' && !SC)) { const aw = aimWorld(); let a = (IN.aim || IN.mouseDown) && aw ? Math.atan2(aw.y - (y - 30), aw.x - x) : (face > 0 ? 0 : Math.PI); if (S.cur !== 'fist') { ctx.save(); ctx.translate(x, y - 28); ctx.rotate(a); ctx.fillStyle = '#222'; ctx.fillRect(10, -3, S.cur === 'pistol' ? 16 : 28, 6); ctx.restore(); } }
   if (S.hasBox && !SC) { ctx.fillStyle = '#c99a5b'; ctx.fillRect(x - 16, y - 40, 32, 24); ctx.strokeStyle = '#7b5a2c'; ctx.lineWidth = 2; ctx.strokeRect(x - 16, y - 40, 32, 24); ctx.fillStyle = '#e8d3a8'; ctx.fillRect(x - 3, y - 40, 6, 24); }
