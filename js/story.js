@@ -116,7 +116,7 @@ $('wheel').addEventListener('pointerdown', e => { if (e.target === $('wheel')) $
 $('wcenter').onclick = () => $('wheel').classList.add('hidden');
 
 /* ---------- сохранение ---------- */
-function saveGame() { try { localStorage.setItem('gta2_v1', JSON.stringify({ S, out: G.lastOut || null, pos: SC ? null : { x: P.x, y: P.y } })); } catch (e) { } }
+function saveGame() { if (S.chaos) return; try { localStorage.setItem('gta2_v1', JSON.stringify({ S, out: G.lastOut || null, pos: SC ? null : { x: P.x, y: P.y } })); } catch (e) { } }
 function loadGame() { try { return JSON.parse(localStorage.getItem('gta2_v1')); } catch (e) { return null; } }
 
 /* ---------- карта ---------- */
@@ -210,6 +210,7 @@ $('phCall').onclick = () => {
 function questText() {
   switch (S.q) {
     case 'start': return '🏠 Поговори с бабушкой';
+    case 'chaos': return '💥 ХАОС: выживай и убей Марио Помидора';
     case 'job': return '💼 Устройся на работу: ПВЗ «Дикие сливы» (ул. Марсика, 5)';
     case 'steal': return '📦 Своруй любую коробку из ПВЗ (ул. Марсика, 5) и неси домой';
     case 'run_home': return '🏃 Убеги от охранника домой (ул. Марсика, 1)';
@@ -599,8 +600,9 @@ function startGame(cont) {
   const has = !!loadGame();
   $('bPlay').textContent = has ? '▶ Продолжить' : '▶ Играть'; $('bPlay').classList.remove('hidden'); if (has) $('bNew').classList.remove('hidden');
   $('bPlay').onclick = () => { startGame(has); };
+  $('bChaos').classList.remove('hidden'); $('bChaos').onclick = () => startChaos();
   $('bNew').onclick = () => { localStorage.removeItem('gta2_v1'); startGame(false); };
-  window.__gta = { S: () => S, P, G, startGame, enterInterior, SPECIAL, BUILDINGS, setQuest, get SC() { return SC; }, doAction, getInteract, interview, takeBox, auntCutscene, update };
+  window.__gta = { startChaos, S: () => S, P, G, startGame, enterInterior, SPECIAL, BUILDINGS, setQuest, get SC() { return SC; }, doAction, getInteract, interview, takeBox, auntCutscene, update };
 })();
 
 

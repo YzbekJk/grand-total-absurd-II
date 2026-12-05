@@ -185,3 +185,10 @@ body.incar #bEmo{display:none}
 
 #mini{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));width:150px;height:150px;border-radius:50%;border:4px solid #fff;box-shadow:0 4px 14px #000a,inset 0 0 0 2px #0006;background:#1f6aa5}
 @media (pointer:coarse){#mini{display:none!important}}
+
+#chUI{display:none}
+#chBan{position:fixed;top:92px;left:50%;transform:translateX(-50%);padding:6px 16px;border-radius:20px;background:#ff2d55;color:#fff;font:800 15px system-ui;box-shadow:0 3px 12px #0008;z-index:20;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+#chBoss{display:none;position:fixed;top:132px;left:50%;transform:translateX(-50%);width:min(420px,80vw);z-index:20;color:#fff;font:800 14px system-ui;text-align:center;text-shadow:0 2px 4px #000;pointer-events:none}
+#chBoss .bar{height:14px;border-radius:8px;background:#0008;border:2px solid #fff;overflow:hidden;margin-top:3px}
+#chBoss .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff2d55,#ff9d00)}
+#chExit{position:fixed;left:10px;top:150px;z-index:20;background:#0009;color:#fff;border:1px solid #fff6;border-radius:14px;padding:5px 10px;font:700 12px system-ui}

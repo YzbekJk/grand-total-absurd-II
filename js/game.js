@@ -20,7 +20,7 @@ function loadAssets(onProg) {
   const jobs = [];
   const add = (key, src, arr) => jobs.push({ key, src, arr });
   ['grandma', 'man', 'woman', 'cat', 'type1', 'type2', 'pigeon', 'gift'].forEach(n => add(n, 'assets/' + n + '.png'));
-  add('sber', 'assets/sbebrabank.svg'); add('punch', 'assets/punch.webp');
+  add('sber', 'assets/sbebrabank.svg'); add('bossTomato', 'assets/boss_tomato.webp'); add('punch', 'assets/punch.webp');
   for (let i = 0; i < 100; i++) add('walk', 'assets/hero_walk/' + String(i).padStart(3, '0') + '.webp', IMG.walk);
   for (let i = 0; i < 66; i++) add('idle', 'assets/hero_idle/' + String(i).padStart(3, '0') + '.webp', IMG.idle);
   for (let i = 0; i < 116; i++) add('aunt', 'assets/aunt/' + String(i).padStart(3, '0') + '.webp', IMG.aunt);
@@ -385,6 +385,7 @@ function busted() {
   UI.big('🚓 Арестован!', 'Тебя задержали и отпустили у дома.\nШтраф: ' + lose + ' ₽ (из наличных).' + (S.q === 'steal' ? '\nКоробка конфискована.' : ''));
 }
 function die() {
+  if (S.chaos) { S.hp = 100; S.cash = Math.floor(S.cash / 2); S.wanted = 0; G.peds = G.peds.filter(p => !p.cop); P.bird = null; if (P.car) { P.car.speed = 0; P.car = null; } G.bullets = []; toast('💀 Ты погиб, но в хаосе это не конец. −половина денег.'); return; }
   if (G.dead) return; G.dead = true;
   const burn = S.cash; S.cash = 0; S.hp = 100; S.wanted = 0; G.peds = G.peds.filter(p => !p.cop && !p.guard); S.guardActive = false;
   P.bird = null; if (P.car) { P.car.speed = 0; P.car = null; }
@@ -406,6 +407,7 @@ function aimWorld() {
 function firing() { return !!IN.aim || IN.mouseDown || (IN.btn && S.cur === 'fist' && !P.car) || (keys.Space && !P.car); }
 function punchHit() {
   sfx.punch(); const f = P.face >= 0 ? 1 : -1;
+  if (S.chaos && CHAOS.boss && dist(P.x + f * 40, P.y, CHAOS.boss.x, CHAOS.boss.y) < 110) bossHurt(30);
   for (const p of (SC ? SC.npcs : G.peds)) { if (!p.alive) continue; const dx = (p.x - P.x) * f, dy = p.y - P.y; if (dx > -14 && dx < 78 && Math.abs(dy) < 44) { hurtNpc(p, 14, 'p', f, 0); if (!p.alive && SC) SCnpcDied(p); } }
 }
 function tryShoot(dt) {
@@ -523,6 +525,7 @@ function update(dt) {
   T += dt; G.toastT -= dt; if (G.toastT < 0) $('toast').classList.remove('on');
   P.hitT -= dt; P.shotT -= dt; if (P.shake > 0) P.shake -= dt;
   advanceTime(dt);
+  if (S.chaos) chaosUpdate(dt);
   if (S.q === 'meet') meetCheck();
   const mv = moveVec();
   if (SC) updateInterior(dt, mv); else updateOutdoor(dt, mv);
@@ -544,7 +547,7 @@ function updateOutdoor(dt, mv) {
     P.x = c.x; P.y = c.y; if (c.hp <= 0) explodeCar(c);
     P.moving = Math.abs(c.speed) > 10; P.idleT = 0;
   } else {
-    const spd = (P.bird ? 330 : 215) * (mv.m > 0 ? 1 : 0);
+    const spd = (P.bird ? 330 : 215) * (P.mul || 1) * (mv.m > 0 ? 1 : 0);
     P.vx = mv.x * spd; P.vy = mv.y * spd; P.x += P.vx * dt; P.y += P.vy * dt;
     if (P.bird) { P.x = clamp(P.x, 40, WORLD.w - 40); P.y = clamp(P.y, 40, WORLD.h - 40); P.bird.t -= dt; if (P.bird.t <= 0) dismountBird(); } else collideWorld(P, 16);
     P.moving = mv.m > 0.1; if (P.moving) { P.idleT = 0; if (P.shotT <= 0) P.face = P.vx >= 0 ? 1 : -1; } else P.idleT += dt;
@@ -593,6 +596,7 @@ function drawWorld() {
   // деньги/ключи на земле
   for (const d of G.drops) { if (d.inside) continue; const bob = Math.sin(T * 6 + d.x) * 3; drawIcon(ctx, d.key ? 'key' : 'cash', d.x, d.y - 10 + bob, 26); }
   if (typeof nvDraw === 'function') nvDraw();
+  if (S.chaos && typeof chaosDraw === 'function') chaosDraw();
   // деревья (кроны сверху)
   for (const t of TREES) { if (t.x < L - 60 || t.x > Rr + 60 || t.y < Tt - 60 || t.y > B + 60) continue; drawTree(t); }
   // пули и эффекты
