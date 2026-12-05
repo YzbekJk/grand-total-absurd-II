@@ -45,8 +45,9 @@ function chaosUpdate(dt) {
   if (G.peds.length < 14 && Math.random() < 0.1) { const p = freeSpot(900); G.peds.push(mkPed(Math.random() < 0.5 ? 'man' : 'woman', p.x, p.y)); }
 }
 function spawnBoss() {
-  const C = CHAOS, hp = Math.round(1800 * (1 + C.bossLvl * 0.6)), p = freeSpot(650);
-  C.boss = { x: p.x, y: p.y, hp, max: hp, at: 0, sh: 1.5, ph: 0, hit: 0 }; document.getElementById('chBoss').style.display = 'block'; sfx.alarm(); P.shake = 0.6;
+  const C = CHAOS, cat = C.kills % 2 === 1, hp = Math.round((cat ? 2600 : 1800) * (1 + C.bossLvl * 0.6)), p = freeSpot(650);
+  C.boss = { type: cat ? 'cat' : 'tomato', x: p.x, y: p.y, hp, max: hp, at: 0, sh: 1.5, ph: 0, hit: 0, dash: 4, dt: 0, ang: 0 }; document.getElementById('chBoss').style.display = 'block'; document.querySelector('#chBoss b').textContent = cat ? '🐱 КОСМИЧЕСКИЙ ПОНЧИК-КОТ' : '🍅 МАРИО ПОМИДОР'; sfx.alarm(); P.shake = 0.6;
+  if (cat) { toast('🐱 Из космоса спустился ПОНЧИК-КОТ! Бегай и стреляй!', 5); return; }
   toast('🍅 МАРИО ПОМИДОР вышел на сцену! (под его песню)', 5);
   try { const a = C.music || (C.music = new Audio(new Audio().canPlayType('audio/mpeg') ? 'assets/boss_tomato.mp3' : 'assets/boss_tomato.m4a')); a.loop = true; a.volume = 0.6; a.currentTime = 20; if (S.sound !== false) a.play().catch(() => { }); } catch (e) { }
 }
@@ -54,26 +55,33 @@ function bossHurt(d) { const b = CHAOS.boss; if (!b) return; b.hp -= d; b.hit = 
 function updBoss(dt) {
   const C = CHAOS, b = C.boss; b.at += dt; b.hit = Math.max(0, b.hit - dt); const f = b.hp / b.max;
   const dx = P.x - b.x, dy = P.y - b.y, d = Math.hypot(dx, dy) || 1, sp = f > 0.6 ? 70 : f > 0.3 ? 105 : 150;
-  if (d > 110) { b.x += dx / d * sp * dt; b.y += dy / d * sp * dt; }
-  const px = P.car ? P.car.x : P.x, py = P.car ? P.car.y : P.y; if (dist(px, py, b.x, b.y) < 100) { b.ch = (b.ch || 0) - dt; if (b.ch <= 0) { b.ch = 0.4; hurtPlayer(10); } }
+  if (b.type === 'cat') { b.dash -= dt; if (b.dt > 0) { b.dt -= dt; b.x += b.vx * dt; b.y += b.vy * dt; } else { if (d > 120) { b.x += dx / d * sp * 0.8 * dt; b.y += dy / d * sp * 0.8 * dt; } if (b.dash <= 0) { b.dash = f > 0.5 ? 5 : 3.2; b.dt = 0.7; b.vx = dx / d * 520; b.vy = dy / d * 520; toast('🐱 МЯЯЯУ! Он несётся на тебя!', 1.2); } }
+    b.sh2 = (b.sh2 || 0) - dt; if (b.sh2 <= 0) { b.sh2 = f > 0.5 ? 0.22 : 0.14; b.ang += 0.55; for (let k = 0; k < 2; k++) { const a = b.ang + k * Math.PI; G.bullets.push({ x: b.x, y: b.y - 60, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, life: 3, dmg: 8, own: 'c' }); } } }
+  else if (d > 110) { b.x += dx / d * sp * dt; b.y += dy / d * sp * dt; }
+  const px = P.car ? P.car.x : P.x, py = P.car ? P.car.y : P.y; if (dist(px, py, b.x, b.y) < (b.type === 'cat' ? 125 : 100)) { b.ch = (b.ch || 0) - dt; if (b.ch <= 0) { b.ch = 0.4; hurtPlayer(10); } }
   // выстрелы: кольцо помидоров, потом прицельные
-  b.sh -= dt; if (b.sh <= 0) { b.sh = f > 0.6 ? 2.2 : f > 0.3 ? 1.7 : 1.2; b.ph++; const n = f > 0.3 ? 14 : 22, a0 = Math.random() * 6.28;
+  if (b.type !== 'cat') b.sh -= dt; if (b.type !== 'cat' && b.sh <= 0) { b.sh = f > 0.6 ? 2.2 : f > 0.3 ? 1.7 : 1.2; b.ph++; const n = f > 0.3 ? 14 : 22, a0 = Math.random() * 6.28;
     if (b.ph % 3) for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.28; G.bullets.push({ x: b.x, y: b.y - 50, vx: Math.cos(a) * 330, vy: Math.sin(a) * 330, life: 2.4, dmg: 9, own: 'c' }); }
     else for (let i = -2; i <= 2; i++) { const a = Math.atan2(py - b.y, px - b.x) + i * 0.12; G.bullets.push({ x: b.x, y: b.y - 50, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, life: 2, dmg: 14, own: 'c' }); }
     sfx.alarm(); }
   // урон боссу от пуль игрока
-  for (let i = G.bullets.length - 1; i >= 0; i--) { const q = G.bullets[i]; if (q.own === 'p' && dist(q.x, q.y, b.x, b.y - 50) < 95) { bossHurt(q.dmg); G.bullets.splice(i, 1); } }
+  for (let i = G.bullets.length - 1; i >= 0; i--) { const q = G.bullets[i]; if (q.own === 'p' && dist(q.x, q.y, b.x, b.y - 50) < (b.type === 'cat' ? 115 : 95)) { bossHurt(q.dmg); G.bullets.splice(i, 1); } }
   const el = document.getElementById('chBossHp'); if (el) el.style.width = Math.max(0, f * 100) + '%';
   if (b.hp <= 0) bossDead();
 }
 function bossDead() {
   const C = CHAOS, b = C.boss; C.boss = null; C.kills++; C.bossLvl++; C.bossIn = 50; document.getElementById('chBoss').style.display = 'none'; if (C.music) C.music.pause();
+  const nm = b.type === 'cat' ? '🐱 ПОНЧИК-КОТ' : '🍅 МАРИО ПОМИДОР';
   for (let i = 0; i < 14; i++) G.fx.push({ t: -i * 0.08, x: b.x + rnd(-90, 90), y: b.y + rnd(-90, 60), k: 'boom' });
   for (let i = 0; i < 40; i++) G.drops.push({ x: b.x + rnd(-160, 160), y: b.y + rnd(-120, 120), amt: rndI(100, 500), t: 0 });
-  S.hp = 100; sfx.coin(); UI.big('🍅 МАРИО ПОМИДОР ПОВЕРЖЕН!', 'Босс побеждён: ' + C.kills + '. Деньги рассыпались вокруг — собирай!\nСледующий придёт сильнее.', () => { });
+  S.hp = 100; sfx.coin(); UI.big(nm + ' ПОВЕРЖЕН!', 'Босс побеждён: ' + C.kills + '. Деньги рассыпались вокруг — собирай!\nСледующий придёт сильнее.', () => { });
 }
 function chaosDraw() {
-  const b = CHAOS.boss; if (!b || SC) return; const im = IMG.bossTomato; if (!im || !im.width) return;
+  const b = CHAOS.boss; if (!b || SC) return;
+  if (b.type === 'cat') { const im = IMG.bossCat; if (!im || !im.width) return; const H = 270, W = H * im.width / im.height, bob = Math.sin(T * 2.2) * 12;
+    ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 16, 110, 24, 0, 0, 7); ctx.fill(); ctx.translate(b.x, b.y - 130 + bob); ctx.rotate(Math.sin(T * 1.6) * 0.06 + (b.dt > 0 ? Math.sin(T * 30) * 0.08 : 0)); if (b.hit > 0) { ctx.shadowColor = '#fff'; ctx.shadowBlur = 40; }
+    ctx.drawImage(im, -W / 2, -H / 2, W, H); if (b.hit > 0) { ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(im, -W / 2, -H / 2, W, H); } ctx.restore(); return; }
+  const im = IMG.bossTomato; if (!im || !im.width) return;
   const n = 24, fw = im.width / n, fh = im.height, H = 230, W = fw * H / fh, k = Math.floor(performance.now() / 100) % n, bob = Math.sin(T * 3) * 8;
   ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 16, 80, 20, 0, 0, 7); ctx.fill();
   ctx.translate(b.x, b.y - 10 + bob); if (b.hit > 0) { ctx.shadowColor = '#fff'; ctx.shadowBlur = 40; }

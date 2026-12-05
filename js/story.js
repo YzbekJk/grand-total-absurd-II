@@ -210,7 +210,7 @@ $('phCall').onclick = () => {
 function questText() {
   switch (S.q) {
     case 'start': return '🏠 Поговори с бабушкой';
-    case 'chaos': return '💥 ХАОС: выживай и убей Марио Помидора';
+    case 'chaos': return '💥 ХАОС: выживай и убивай боссов';
     case 'job': return '💼 Устройся на работу: ПВЗ «Дикие сливы» (ул. Марсика, 5)';
     case 'steal': return '📦 Своруй любую коробку из ПВЗ (ул. Марсика, 5) и неси домой';
     case 'run_home': return '🏃 Убеги от охранника домой (ул. Марсика, 1)';
