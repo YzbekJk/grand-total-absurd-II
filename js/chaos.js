@@ -45,8 +45,9 @@ function chaosUpdate(dt) {
   if (G.peds.length < 14 && Math.random() < 0.1) { const p = freeSpot(900); G.peds.push(mkPed(Math.random() < 0.5 ? 'man' : 'woman', p.x, p.y)); }
 }
 function spawnBoss() {
-  const C = CHAOS, cat = C.kills % 2 === 1, hp = Math.round((cat ? 2600 : 1800) * (1 + C.bossLvl * 0.6)), p = freeSpot(650);
-  C.boss = { type: cat ? 'cat' : 'tomato', x: p.x, y: p.y, hp, max: hp, at: 0, sh: 1.5, ph: 0, hit: 0, dash: 4, dt: 0, ang: 0 }; document.getElementById('chBoss').style.display = 'block'; document.querySelector('#chBoss b').textContent = cat ? '🐱 КОСМИЧЕСКИЙ МАРСИК' : '🍅 МАРИО ПОМИДОР'; sfx.alarm(); P.shake = 0.6;
+  const C = CHAOS, ty = ['tomato', 'cat', 'rooster'][C.kills % 3], cat = ty === 'cat', hp = Math.round({ tomato: 1800, cat: 2600, rooster: 2200 }[ty] * (1 + C.bossLvl * 0.6)), p = freeSpot(650);
+  C.boss = { type: ty, x: p.x, y: p.y, hp, max: hp, at: 0, sh: 1.5, ph: 0, hit: 0, dash: 4, dt: 0, ang: 0 }; document.getElementById('chBoss').style.display = 'block'; document.querySelector('#chBoss b').textContent = { tomato: '🍅 МАРИО ПОМИДОР', cat: '🐱 КОСМИЧЕСКИЙ МАРСИК', rooster: '🐓 ЗОЛОТОЙ ПЕТУШОК' }[ty]; sfx.alarm(); P.shake = 0.6;
+  if (ty === 'rooster') { toast('🐓 ЗОЛОТОЙ ПЕТУШОК! Береги яйца и уши!', 5); return; }
   if (cat) { toast('🐱 Из космоса спустился МАРСИК! Бегай и стреляй!', 5); return; }
   toast('🍅 МАРИО ПОМИДОР вышел на сцену! (под его песню)', 5);
   try { const a = C.music || (C.music = new Audio(new Audio().canPlayType('audio/mpeg') ? 'assets/boss_tomato.mp3' : 'assets/boss_tomato.m4a')); a.loop = true; a.volume = 0.6; a.currentTime = 20; if (S.sound !== false) a.play().catch(() => { }); } catch (e) { }
@@ -57,21 +58,26 @@ function updBoss(dt) {
   const dx = P.x - b.x, dy = P.y - b.y, d = Math.hypot(dx, dy) || 1, sp = f > 0.6 ? 70 : f > 0.3 ? 105 : 150;
   if (b.type === 'cat') { b.dash -= dt; if (b.dt > 0) { b.dt -= dt; b.x += b.vx * dt; b.y += b.vy * dt; } else { if (d > 120) { b.x += dx / d * sp * 0.8 * dt; b.y += dy / d * sp * 0.8 * dt; } if (b.dash <= 0) { b.dash = f > 0.5 ? 5 : 3.2; b.dt = 0.7; b.vx = dx / d * 520; b.vy = dy / d * 520; toast('🐱 МЯЯЯУ! Он несётся на тебя!', 1.2); } }
     b.sh2 = (b.sh2 || 0) - dt; if (b.sh2 <= 0) { b.sh2 = f > 0.5 ? 0.22 : 0.14; b.ang += 0.55; for (let k = 0; k < 2; k++) { const a = b.ang + k * Math.PI; G.bullets.push({ x: b.x, y: b.y - 60, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, life: 3, dmg: 8, own: 'c' }); } } }
+  else if (b.type === 'rooster') { // кружит вокруг игрока, кидает золотые яйца, орёт «КУКАРЕКУ» волной
+    const want = 330, tang = Math.atan2(dy, dx) + Math.PI / 2, k = (d - want) / 200; b.x += (Math.cos(tang) * 150 + dx / d * k * 150) * dt * (f > 0.5 ? 1 : 1.4); b.y += (Math.sin(tang) * 150 + dy / d * k * 150) * dt * (f > 0.5 ? 1 : 1.4);
+    b.sh2 = (b.sh2 || 1.2) - dt; if (b.sh2 <= 0) { b.sh2 = f > 0.5 ? 1.5 : 1.0; const a0 = Math.atan2(P.y - b.y, P.x - b.x); for (let i = -1; i <= 1; i++) G.bullets.push({ x: b.x, y: b.y - 150, vx: Math.cos(a0 + i * 0.2) * 430, vy: Math.sin(a0 + i * 0.2) * 430, life: 2.4, dmg: 12, own: 'c' }); }
+    b.kuk = (b.kuk == null ? 4 : b.kuk) - dt; if (b.kuk <= 0) { b.kuk = f > 0.5 ? 6 : 4; b.shout = 0.8; toast('🐓 КУ-КА-РЕ-КУУУ!', 1.2); sfx.alarm(); for (let i = 0; i < 28; i++) { const a = i / 28 * 6.28; G.bullets.push({ x: b.x, y: b.y - 120, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, life: 3, dmg: 10, own: 'c' }); } }
+    b.shout = Math.max(0, (b.shout || 0) - dt); }
   else if (d > 110) { b.x += dx / d * sp * dt; b.y += dy / d * sp * dt; }
-  const px = P.car ? P.car.x : P.x, py = P.car ? P.car.y : P.y; if (dist(px, py, b.x, b.y) < (b.type === 'cat' ? 125 : 100)) { b.ch = (b.ch || 0) - dt; if (b.ch <= 0) { b.ch = 0.4; hurtPlayer(10); } }
+  const px = P.car ? P.car.x : P.x, py = P.car ? P.car.y : P.y; if (dist(px, py, b.x, b.y) < (b.type === 'cat' ? 125 : 100))  { b.ch = (b.ch || 0) - dt; if (b.ch <= 0) { b.ch = 0.4; hurtPlayer(10); } }
   // выстрелы: кольцо помидоров, потом прицельные
-  if (b.type !== 'cat') b.sh -= dt; if (b.type !== 'cat' && b.sh <= 0) { b.sh = f > 0.6 ? 2.2 : f > 0.3 ? 1.7 : 1.2; b.ph++; const n = f > 0.3 ? 14 : 22, a0 = Math.random() * 6.28;
+  if (b.type === 'tomato') b.sh -= dt; if (b.type === 'tomato' && b.sh <= 0) { b.sh = f > 0.6 ? 2.2 : f > 0.3 ? 1.7 : 1.2; b.ph++; const n = f > 0.3 ? 14 : 22, a0 = Math.random() * 6.28;
     if (b.ph % 3) for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.28; G.bullets.push({ x: b.x, y: b.y - 50, vx: Math.cos(a) * 330, vy: Math.sin(a) * 330, life: 2.4, dmg: 9, own: 'c' }); }
     else for (let i = -2; i <= 2; i++) { const a = Math.atan2(py - b.y, px - b.x) + i * 0.12; G.bullets.push({ x: b.x, y: b.y - 50, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, life: 2, dmg: 14, own: 'c' }); }
     sfx.alarm(); }
   // урон боссу от пуль игрока
-  for (let i = G.bullets.length - 1; i >= 0; i--) { const q = G.bullets[i]; if (q.own === 'p' && dist(q.x, q.y, b.x, b.y - 50) < (b.type === 'cat' ? 115 : 95)) { bossHurt(q.dmg); G.bullets.splice(i, 1); } }
+  for (let i = G.bullets.length - 1; i >= 0; i--) { const q = G.bullets[i]; if (q.own === 'p' && dist(q.x, q.y, b.x, b.y - (b.type === 'rooster' ? 140 : 50)) < (b.type === 'cat' ? 115 : b.type === 'rooster' ? 110 : 95)) { bossHurt(q.dmg); G.bullets.splice(i, 1); } }
   const el = document.getElementById('chBossHp'); if (el) el.style.width = Math.max(0, f * 100) + '%';
   if (b.hp <= 0) bossDead();
 }
 function bossDead() {
   const C = CHAOS, b = C.boss; C.boss = null; C.kills++; C.bossLvl++; C.bossIn = 50; document.getElementById('chBoss').style.display = 'none'; if (C.music) C.music.pause();
-  const nm = b.type === 'cat' ? '🐱 МАРСИК' : '🍅 МАРИО ПОМИДОР';
+  const nm = { cat: '🐱 МАРСИК', rooster: '🐓 ЗОЛОТОЙ ПЕТУШОК', tomato: '🍅 МАРИО ПОМИДОР' }[b.type];
   for (let i = 0; i < 14; i++) G.fx.push({ t: -i * 0.08, x: b.x + rnd(-90, 90), y: b.y + rnd(-90, 60), k: 'boom' });
   for (let i = 0; i < 40; i++) G.drops.push({ x: b.x + rnd(-160, 160), y: b.y + rnd(-120, 120), amt: rndI(100, 500), t: 0 });
   S.hp = 100; sfx.coin(); UI.big(nm + ' ПОВЕРЖЕН!', 'Босс побеждён: ' + C.kills + '. Деньги рассыпались вокруг — собирай!\nСледующий придёт сильнее.', () => { });
@@ -81,6 +87,11 @@ function chaosDraw() {
   if (b.type === 'cat') { const im = IMG.bossCat; if (!im || !im.width) return; const H = 270, W = H * im.width / im.height, bob = Math.sin(T * 2.2) * 12;
     ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 16, 110, 24, 0, 0, 7); ctx.fill(); ctx.translate(b.x, b.y - 130 + bob); ctx.rotate(Math.sin(T * 1.6) * 0.06 + (b.dt > 0 ? Math.sin(T * 30) * 0.08 : 0)); if (b.hit > 0) { ctx.shadowColor = '#fff'; ctx.shadowBlur = 40; }
     ctx.drawImage(im, -W / 2, -H / 2, W, H); if (b.hit > 0) { ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(im, -W / 2, -H / 2, W, H); } ctx.restore(); return; }
+  if (b.type === 'rooster') { const im = IMG.bossRooster; if (!im || !im.width) return; const H = 290, W = H * im.width / im.height, fl = P.x < b.x, bob = Math.abs(Math.sin(T * 5)) * 10;
+    ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 10, 60, 16, 0, 0, 7); ctx.fill();
+    ctx.translate(b.x, b.y - bob); if (fl) ctx.scale(-1, 1); ctx.rotate(Math.sin(T * 5) * 0.05); ctx.shadowColor = b.hit > 0 ? '#fff' : '#ffd23f'; ctx.shadowBlur = b.hit > 0 ? 40 : 22 + Math.sin(T * 4) * 8;
+    ctx.drawImage(im, -W / 2, -H, W, H); ctx.restore();
+    if (b.shout > 0) { ctx.save(); ctx.strokeStyle = 'rgba(255,220,80,' + b.shout + ')'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(b.x, b.y - 150, (0.8 - b.shout) * 700, 0, 7); ctx.stroke(); ctx.restore(); } return; }
   const im = IMG.bossTomato; if (!im || !im.width) return;
   const n = 24, fw = im.width / n, fh = im.height, H = 230, W = fw * H / fh, k = Math.floor(performance.now() / 100) % n, bob = Math.sin(T * 3) * 8;
   ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 16, 80, 20, 0, 0, 7); ctx.fill();

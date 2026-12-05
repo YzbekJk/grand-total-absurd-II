@@ -20,7 +20,7 @@ function loadAssets(onProg) {
   const jobs = [];
   const add = (key, src, arr) => jobs.push({ key, src, arr });
   ['grandma', 'man', 'woman', 'cat', 'type1', 'type2', 'pigeon', 'gift'].forEach(n => add(n, 'assets/' + n + '.png'));
-  add('sber', 'assets/sbebrabank.svg'); add('bossTomato', 'assets/boss_tomato.webp'); add('bossCat', 'assets/boss_cat.webp'); add('punch', 'assets/punch.webp');
+  add('sber', 'assets/sbebrabank.svg'); add('bossTomato', 'assets/boss_tomato.webp'); add('bossCat', 'assets/boss_cat.webp'); add('bossRooster', 'assets/boss_rooster.webp'); add('punch', 'assets/punch.webp');
   for (let i = 0; i < 100; i++) add('walk', 'assets/hero_walk/' + String(i).padStart(3, '0') + '.webp', IMG.walk);
   for (let i = 0; i < 66; i++) add('idle', 'assets/hero_idle/' + String(i).padStart(3, '0') + '.webp', IMG.idle);
   for (let i = 0; i < 116; i++) add('aunt', 'assets/aunt/' + String(i).padStart(3, '0') + '.webp', IMG.aunt);
