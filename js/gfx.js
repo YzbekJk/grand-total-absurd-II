@@ -267,13 +267,22 @@ function drawCar(c) {
   ctx.fillStyle = 'rgba(0,0,0,.28)'; roundRect(-L / 2 + 5, -W / 2 + 7, L, W, 9); ctx.fill();
   if (c.nitOn) { const f = 22 + Math.random() * 12; ctx.fillStyle = '#ff9a2a'; ctx.beginPath(); ctx.moveTo(-L / 2, -7); ctx.lineTo(-L / 2 - f, 0); ctx.lineTo(-L / 2, 7); ctx.fill(); ctx.fillStyle = '#fff3a0'; ctx.beginPath(); ctx.moveTo(-L / 2, -3.5); ctx.lineTo(-L / 2 - f * 0.55, 0); ctx.lineTo(-L / 2, 3.5); ctx.fill(); }
   // колёса: передние поворачиваются
-  ctx.fillStyle = '#16161c'; for (const s of [-1, 1]) { ctx.fillRect(-L * 0.27 - 8, s * (W / 2) - 2.5 + (s > 0 ? -1 : 1) * 0, 16, 5); ctx.save(); ctx.translate(L * 0.27, s * W / 2); ctx.rotate(str * 0.5); ctx.fillRect(-8, -2.5, 16, 5); ctx.restore(); }
+  if (c.type === 7) { c.roll = (c.roll || 0) + c.speed * 0.02 * (1 / 60); const gi = IMG.granny; for (const s of [-1, 1]) for (const fx of [-0.3, 0.3]) { ctx.save(); ctx.translate(L * fx, s * (W / 2 + 3)); if (fx > 0) ctx.rotate(str * 0.5); ctx.fillStyle = '#2a1a1a'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, 7); ctx.fill(); ctx.rotate(c.roll * (s > 0 ? 1 : 1)); if (gi && gi.width) ctx.drawImage(gi, -13, -13, 26, 26); ctx.restore(); } }
+  else ctx.fillStyle = '#16161c'; if (c.type !== 7) for (const s of [-1, 1]) { ctx.fillRect(-L * 0.27 - 8, s * (W / 2) - 2.5 + (s > 0 ? -1 : 1) * 0, 16, 5); ctx.save(); ctx.translate(L * 0.27, s * W / 2); ctx.rotate(str * 0.5); ctx.fillRect(-8, -2.5, 16, 5); ctx.restore(); }
   ctx.translate(0, clamp(str * c.speed * 0.012, -3, 3));   // крен кузова
   { const sx = (c.x - G.cam.x) * 0.012, sy = (c.y - G.cam.y) * 0.012 - 3, ca = Math.cos(c.ang), sa = Math.sin(c.ang), lx = sx * ca + sy * sa, ly = -sx * sa + sy * ca;   // 2.5D: борт и крыша
     ctx.fillStyle = '#0d0d12'; roundRect(-L / 2, -W / 2, L, W, 9); ctx.fill();
     ctx.fillStyle = shade(c.col.length === 7 ? c.col : '#888888', 0.55); roundRect(-L / 2 + lx * 0.5, -W / 2 + ly * 0.5, L, W, 9); ctx.fill();
     ctx.translate(lx, ly); }
+  if (c.type === 7) { // шипы по периметру
+    ctx.fillStyle = '#c9ced4'; ctx.strokeStyle = '#2a2d31'; ctx.lineWidth = 1;
+    const spike = (x, y, nx, ny, w) => { ctx.beginPath(); ctx.moveTo(x - ny * w, y + nx * w); ctx.lineTo(x + nx * 15, y + ny * 15); ctx.lineTo(x + ny * w, y - nx * w); ctx.closePath(); ctx.fill(); ctx.stroke(); };
+    for (let i = 0; i < 7; i++) { const x = -L / 2 + 10 + i * (L - 20) / 6; spike(x, -W / 2, 0, -1, 5); spike(x, W / 2, 0, 1, 5); }
+    for (let i = 0; i < 4; i++) { const y = -W / 2 + 10 + i * (W - 20) / 3; spike(L / 2, y, 1, 0, 5); spike(-L / 2, y, -1, 0, 5); }
+    spike(L / 2 + 6, 0, 1, 0, 8);
+  }
   ctx.fillStyle = c.col; roundRect(-L / 2, -W / 2, L, W, 9); ctx.fill();
+  if (c.type === 7) { ctx.fillStyle = 'rgba(255,255,255,.12)'; for (let i = 0; i < 4; i++) ctx.fillRect(-L * 0.45 + i * L * 0.23, -W / 2 + 3, L * 0.2, W - 6); ctx.fillStyle = '#3a3e44'; for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(-L * 0.36 + i * L * 0.24, s * (W / 2 - 5), 2.2, 0, 7); ctx.fill(); } ctx.fillStyle = '#1a1c20'; ctx.fillRect(L * 0.18, -W / 2 + 6, 6, W - 12); }
   ctx.fillStyle = 'rgba(255,255,255,.18)'; roundRect(-L / 2 + 3, -W / 2 + 2, L - 6, W * 0.32, 6); ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,.2)'; roundRect(-L / 2 + 3, W / 2 - W * 0.3, L - 6, W * 0.28, 6); ctx.fill();
   ctx.fillStyle = 'rgba(15,25,45,.85)'; roundRect(-L * 0.12, -W / 2 + 4, L * 0.36, W - 8, 5); ctx.fill();
@@ -289,11 +298,11 @@ function drawCar(c) {
   if (dp >= 0 && dp < 1) { ctx.save(); ctx.translate(L * 0.16, -W / 2); ctx.rotate(Math.sin(dp * Math.PI) * 1.15); ctx.fillStyle = c.col; ctx.fillRect(-L * 0.26, -2, L * 0.26, 4); ctx.fillStyle = 'rgba(15,25,45,.8)'; ctx.fillRect(-L * 0.2, -1, L * 0.14, 2); ctx.restore(); }
   ctx.restore();
   if (c === P.car) {   // табло: здоровье и скорость
-    const kmh = Math.round(Math.abs(c.speed) * 0.25), bx = c.x - 62, by = c.y - Math.max(L, W) / 2 - 48, hp = clamp(c.hp / 100, 0, 1);
+    const kmh = Math.round(Math.abs(c.speed) * 0.25), bx = c.x - 62, by = c.y - Math.max(L, W) / 2 - 48, hp = clamp(c.hp / (c.sp.hp || 100), 0, 1);
     ctx.fillStyle = 'rgba(10,20,35,.78)'; roundRect(bx, by, 124, 30, 8); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(bx + 6, by + 19, 112, 5); ctx.fillStyle = hp > 0.5 ? '#3ddc84' : hp > 0.25 ? '#ffc23a' : '#ff4d4d'; ctx.fillRect(bx + 6, by + 19, 112 * hp, 5);
     ctx.fillStyle = '#4aa8ff'; ctx.fillRect(bx + 6, by + 26, 112 * clamp(c.nit === undefined ? 1 : c.nit, 0, 1), 2);
-    ctx.fillStyle = '#fff'; ctx.font = '700 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(Math.max(0, Math.round(c.hp)) + '/100 · ' + kmh + ' км/ч', c.x, by + 14);
+    ctx.fillStyle = '#fff'; ctx.font = '700 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(Math.max(0, Math.round(c.hp)) + '/' + (c.sp.hp || 100) + ' · ' + kmh + ' км/ч', c.x, by + 14);
   }
 }
 

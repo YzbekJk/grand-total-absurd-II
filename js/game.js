@@ -20,7 +20,7 @@ function loadAssets(onProg) {
   const jobs = [];
   const add = (key, src, arr) => jobs.push({ key, src, arr });
   ['grandma', 'man', 'woman', 'cat', 'type1', 'type2', 'pigeon', 'gift'].forEach(n => add(n, 'assets/' + n + '.png'));
-  add('sber', 'assets/sbebrabank.svg'); add('bossTomato', 'assets/boss_tomato.webp'); add('bossCat', 'assets/boss_cat.webp'); add('bossRooster', 'assets/boss_rooster.webp'); add('punch', 'assets/punch.webp');
+  add('sber', 'assets/sbebrabank.svg'); add('bossTomato', 'assets/boss_tomato.webp'); add('bossCat', 'assets/boss_cat.webp'); add('bossRooster', 'assets/boss_rooster.webp'); add('granny', 'assets/granny_wheel.webp'); add('punch', 'assets/punch.webp');
   for (let i = 0; i < 100; i++) add('walk', 'assets/hero_walk/' + String(i).padStart(3, '0') + '.webp', IMG.walk);
   for (let i = 0; i < 66; i++) add('idle', 'assets/hero_idle/' + String(i).padStart(3, '0') + '.webp', IMG.idle);
   for (let i = 0; i < 116; i++) add('aunt', 'assets/aunt/' + String(i).padStart(3, '0') + '.webp', IMG.aunt);
@@ -142,10 +142,15 @@ function collideInterior(o, rad) {
 const CAR_SPEC = [
   { max: 354, acc: 416, len: 84, wid: 42, turn: 2.8 }, { max: 490, acc: 480, len: 90, wid: 44, turn: 2.6 }, { max: 326, acc: 352, len: 82, wid: 42, turn: 2.8 },
   { max: 367, acc: 400, len: 84, wid: 42, turn: 2.8 }, { max: 340, acc: 384, len: 82, wid: 42, turn: 2.8 }, { max: 435, acc: 416, len: 98, wid: 50, turn: 2.3 }, { max: 299, acc: 304, len: 118, wid: 52, turn: 2.0 },
+  { max: 250, acc: 330, len: 116, wid: 64, turn: 2.0, hp: 400, armor: 0.25, ram: 3, name: 'Бабушкомобиль' },   // броневик с шипами на бабках
 ];
 const DIRA = [0, Math.PI / 2, Math.PI, -Math.PI / 2], DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
-function mkCar(p) { const sp = CAR_SPEC[p.type]; return Object.assign({ speed: 0, hp: 100, ai: null, driver: null, sp, fire: 0 }, p); }
-function initCars() { G.cars = CARS_PARKED.map(c => mkCar({ ...c })); }
+function mkCar(p) { const sp = CAR_SPEC[p.type]; return Object.assign({ speed: 0, hp: sp.hp || 100, ai: null, driver: null, sp, fire: 0 }, p); }
+function initCars() {
+  G.cars = CARS_PARKED.map(c => mkCar({ ...c }));
+  const f = SPECIAL.home.front; let ry = HY[0]; for (const y of HY) if (Math.abs(y - f.y) < Math.abs(ry - f.y)) ry = y;   // Бабушкомобиль — рядом с домом
+  G.cars.push(mkCar({ x: f.x + 190, y: ry + 45, ang: 0, col: '#6b7077', type: 7, name: 'Бабушкомобиль' }));
+}
 function carCircles(c) { const f = c.sp.len / 2 - c.sp.wid / 2, ca = Math.cos(c.ang), sa = Math.sin(c.ang); return [{ x: c.x + ca * f, y: c.y + sa * f }, { x: c.x, y: c.y }, { x: c.x - ca * f, y: c.y - sa * f }]; }
 function carRect(c) { return { x: c.x, y: c.y, a: c.ang, hl: c.sp.len / 2, hw: c.sp.wid / 2 }; }
 function nearestCar(x, y, max) { let b = null, bd = max; for (const c of G.cars) { if (c.dead) continue; const d = dist(c.x, c.y, x, y); if (d < bd) { bd = d; b = c; } } return b; }
@@ -241,7 +246,7 @@ function carCollide(c, isPlayer) {
     const bx = o.x, by = o.y;
     if (collideWorld(o, rad) || false) { c.x += o.x - bx; c.y += o.y - by; impact = Math.max(impact, Math.abs(c.speed)); }
   }
-  if (impact > 0) { if (impact > 180) { c.hp -= (impact - 140) * 0.07; if (isPlayer) { sfx.hit(); P.shake = 0.25; } } c.speed *= -0.25; c.vl = (c.vl || 0) * 0.4; }
+  if (impact > 0) { if (impact > 180) { c.hp -= (impact - 140) * 0.07 * (c.sp.armor || 1); if (isPlayer) { sfx.hit(); P.shake = 0.25; } } c.speed *= -0.25; c.vl = (c.vl || 0) * 0.4; }
   // другие машины
   for (const o of G.cars) {
     if (o === c || o.dead) continue; if (Math.abs(o.x - c.x) > 130 || Math.abs(o.y - c.y) > 130) continue;
@@ -251,7 +256,7 @@ function carCollide(c, isPlayer) {
       const d = dist(a.x, a.y, b.x, b.y), md = c.sp.wid / 2 + o.sp.wid / 2;
       if (d < md && d > 0.01) { const push = (md - d) / 2, nx = (a.x - b.x) / d, ny = (a.y - b.y) / d; c.x += nx * push; c.y += ny * push; o.x -= nx * push * 0.6; o.y -= ny * push * 0.6; touched = true; }
     }
-    if (touched) { const rel = Math.abs(c.speed); if (rel > 160) { c.hp -= rel * 0.03; o.hp -= rel * 0.04; if (isPlayer) { sfx.hit(); } if (o.ai) { o.panic = 3; } } c.speed *= 0.8; if (!o.ai) { o.speed = c.speed * 0.3; o.x += Math.cos(c.ang) * 2; } }
+    if (touched) { const rel = Math.abs(c.speed); if (rel > 160) { c.hp -= rel * 0.03 * (c.sp.armor || 1); o.hp -= rel * 0.04 * (c.sp.ram || 1); if (isPlayer) { sfx.hit(); } if (o.ai) { o.panic = 3; } } c.speed *= 0.8; if (!o.ai) { o.speed = c.speed * 0.3; o.x += Math.cos(c.ang) * 2; } }
   }
 }
 function carHitPeds(c, isPlayer) {
@@ -260,7 +265,7 @@ function carHitPeds(c, isPlayer) {
     if (!p.alive || p.kind === 'pigeon') continue; if (Math.abs(p.x - c.x) > 80 || Math.abs(p.y - c.y) > 80) continue;
     // в системе координат машины
     const dx = p.x - c.x, dy = p.y - c.y, ca = Math.cos(-c.ang), sa = Math.sin(-c.ang), lx = dx * ca - dy * sa, ly = dx * sa + dy * ca;
-    if (Math.abs(lx) < c.sp.len / 2 + 8 && Math.abs(ly) < c.sp.wid / 2 + 8) { hurtNpc(p, Math.abs(c.speed) * 0.25, isPlayer ? 'pc' : 'c', Math.cos(c.ang), Math.sin(c.ang)); if (isPlayer) sfx.hit(); }
+    if (Math.abs(lx) < c.sp.len / 2 + 8 && Math.abs(ly) < c.sp.wid / 2 + 8) { hurtNpc(p, Math.abs(c.speed) * 0.25 * (c.sp.ram || 1) + (c.sp.ram && Math.abs(c.speed) > 30 ? 40 : 0), isPlayer ? 'pc' : 'c', Math.cos(c.ang), Math.sin(c.ang)); if (isPlayer) sfx.hit(); }
   }
 }
 function explodeCar(c) {
