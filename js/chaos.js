@@ -46,8 +46,8 @@ function chaosUpdate(dt) {
 }
 function spawnBoss() {
   const C = CHAOS, cat = C.kills % 2 === 1, hp = Math.round((cat ? 2600 : 1800) * (1 + C.bossLvl * 0.6)), p = freeSpot(650);
-  C.boss = { type: cat ? 'cat' : 'tomato', x: p.x, y: p.y, hp, max: hp, at: 0, sh: 1.5, ph: 0, hit: 0, dash: 4, dt: 0, ang: 0 }; document.getElementById('chBoss').style.display = 'block'; document.querySelector('#chBoss b').textContent = cat ? '🐱 КОСМИЧЕСКИЙ ПОНЧИК-КОТ' : '🍅 МАРИО ПОМИДОР'; sfx.alarm(); P.shake = 0.6;
-  if (cat) { toast('🐱 Из космоса спустился ПОНЧИК-КОТ! Бегай и стреляй!', 5); return; }
+  C.boss = { type: cat ? 'cat' : 'tomato', x: p.x, y: p.y, hp, max: hp, at: 0, sh: 1.5, ph: 0, hit: 0, dash: 4, dt: 0, ang: 0 }; document.getElementById('chBoss').style.display = 'block'; document.querySelector('#chBoss b').textContent = cat ? '🐱 КОСМИЧЕСКИЙ МАРСИК' : '🍅 МАРИО ПОМИДОР'; sfx.alarm(); P.shake = 0.6;
+  if (cat) { toast('🐱 Из космоса спустился МАРСИК! Бегай и стреляй!', 5); return; }
   toast('🍅 МАРИО ПОМИДОР вышел на сцену! (под его песню)', 5);
   try { const a = C.music || (C.music = new Audio(new Audio().canPlayType('audio/mpeg') ? 'assets/boss_tomato.mp3' : 'assets/boss_tomato.m4a')); a.loop = true; a.volume = 0.6; a.currentTime = 20; if (S.sound !== false) a.play().catch(() => { }); } catch (e) { }
 }
@@ -71,7 +71,7 @@ function updBoss(dt) {
 }
 function bossDead() {
   const C = CHAOS, b = C.boss; C.boss = null; C.kills++; C.bossLvl++; C.bossIn = 50; document.getElementById('chBoss').style.display = 'none'; if (C.music) C.music.pause();
-  const nm = b.type === 'cat' ? '🐱 ПОНЧИК-КОТ' : '🍅 МАРИО ПОМИДОР';
+  const nm = b.type === 'cat' ? '🐱 МАРСИК' : '🍅 МАРИО ПОМИДОР';
   for (let i = 0; i < 14; i++) G.fx.push({ t: -i * 0.08, x: b.x + rnd(-90, 90), y: b.y + rnd(-90, 60), k: 'boom' });
   for (let i = 0; i < 40; i++) G.drops.push({ x: b.x + rnd(-160, 160), y: b.y + rnd(-120, 120), amt: rndI(100, 500), t: 0 });
   S.hp = 100; sfx.coin(); UI.big(nm + ' ПОВЕРЖЕН!', 'Босс побеждён: ' + C.kills + '. Деньги рассыпались вокруг — собирай!\nСледующий придёт сильнее.', () => { });
