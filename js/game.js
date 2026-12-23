@@ -299,8 +299,8 @@ function spawnPeds() {
     if (landSDF(x, y) < 100) continue; if (inBuilding(x, y, 24)) continue;
     // предпочитаем тротуары/дворы, не середину дороги
     if (onRoad(x, y, -52)) continue;
-    const r = Math.random(); const kind = r < 0.38 ? 'man' : r < 0.76 ? 'woman' : r < 0.88 ? 'cat' : 'pigeon';
-    G.peds.push(mkPed(kind, x, y)); return;
+    const r = Math.random(); const kind = r < 0.34 ? 'man' : r < 0.68 ? 'woman' : r < 0.80 ? 'grandma' : r < 0.9 ? 'cat' : 'pigeon';
+    const np = mkPed(kind, x, y); if (kind === 'grandma') { np.spd = rnd(26, 40); np.cash = rint(5, 60); } G.peds.push(np); return;
   }
 }
 function updPed(p, dt) {
@@ -318,7 +318,7 @@ function updPed(p, dt) {
   } else if (p.cop || p.guard) { /* ведёт updHostile */ }
   else if (p.flee > 0) { p.flee -= dt; const m = pd + 1; p.vx = -pdx / m * 170; p.vy = -pdy / m * 170; }
   else {
-    if (p.timer < 0) { p.timer = rnd(1, 3.5); p.ang = rnd(0, 6.28); const still = Math.random() < 0.25; p.vx = still ? 0 : Math.cos(p.ang) * p.spd; p.vy = still ? 0 : Math.sin(p.ang) * p.spd; if (Math.random() < 0.06 && pd < 600 && (p.kind === 'man' || p.kind === 'woman')) { p.bubble = pick(PED_LINES); p.bubT = 2.2; } }
+    if (p.timer < 0) { p.timer = rnd(1, 3.5); p.ang = rnd(0, 6.28); const still = Math.random() < 0.25; p.vx = still ? 0 : Math.cos(p.ang) * p.spd; p.vy = still ? 0 : Math.sin(p.ang) * p.spd; if (Math.random() < 0.06 && pd < 600 && (p.kind === 'man' || p.kind === 'woman' || p.kind === 'grandma')) { p.bubble = pick(p.kind === 'grandma' ? GRANNY_LINES : PED_LINES); p.bubT = 2.2; } }
   }
   if (p.vx) p.face = p.vx > 0 ? 1 : -1;
   const ox = p.x, oy = p.y; p.x += p.vx * dt; p.y += p.vy * dt;
@@ -507,6 +507,7 @@ function getInteract() {
   for (const p of G.peds) {
     if (!p.alive) continue; const d = dist(P.x, P.y, p.x, p.y);
     if (p.kind === 'pigeon') { if (d < 80) consider(d - 10, { label: 'Сесть на голубя 🕊', fn: () => tryRidePigeon(p) }); continue; }
+    if (p.kind === 'grandma' && !p.special && !p.cine && !p.scene && d < 80) consider(d - 18, { label: 'Поговорить с бабушкой', fn: () => { say([{ w: 'grandma', t: pick(GRANNY_LINES) }]); } });
     if (p.kind === 'cat' && d < 70) consider(d - 15, { label: 'Погладить кота', fn: () => { toast('Мяу! 🐱'); p.bubble = 'Мяу'; p.bubT = 1.5; } });
     if ((p.kind === 'man' || p.kind === 'woman') && !p.robbed && !p.special && !p.cop && !p.guard && d < 75) consider(d - 22, { label: S.cur === 'fist' ? 'Отобрать наличку 💵' : 'Ограбить прохожего 🔫', fn: () => robPed(p) });
     if (p.special && d < 110) consider(d - 30, { label: p.special.label, fn: p.special.fn });
@@ -533,6 +534,7 @@ function update(dt) {
   if (S.chaos) chaosUpdate(dt);
   if (typeof paradeUpdate === 'function') paradeUpdate(dt);
   if (typeof grenUpdate === 'function') grenUpdate(dt);
+  if (typeof sceneUpdate === 'function') sceneUpdate(dt);
   if (S.q === 'meet') meetCheck();
   const mv = moveVec();
   if (SC) updateInterior(dt, mv); else updateOutdoor(dt, mv);
@@ -600,6 +602,7 @@ function drawWorld() {
   if (!P.car) list.push({ y: P.y, f: () => drawHero(P.x, P.y, P.face) });
   if (typeof paradeList === 'function') paradeList(list, L, Tt, Rr, B);
   if (typeof grenList === 'function') grenList(list, L, Tt, Rr, B);
+  if (typeof sceneList === 'function') sceneList(list, L, Tt, Rr, B);
   list.sort((a, b) => a.y - b.y); list.forEach(o => o.f());
   if (P.car) { const c = P.car; ctx.save(); ctx.translate(c.x, c.y); spr(heroFrame(), 0, 18, 44, false); ctx.restore(); }
   // деньги/ключи на земле
