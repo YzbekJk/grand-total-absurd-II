@@ -209,3 +209,5 @@ body.incar #bEmo{display:none}
   .appb .appi{width:48px;height:48px}
   #phDial .row .big,#phHome .big{padding:6px 14px;font-size:14px;margin:2px}
 }
+#bGren{right:max(18px,env(safe-area-inset-right));bottom:calc(200px + env(safe-area-inset-bottom));width:60px;height:60px;background:#3f5a2acc;font-size:18px}
+@media (pointer:fine){#bGren{display:none}}

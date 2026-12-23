@@ -532,6 +532,7 @@ function update(dt) {
   advanceTime(dt);
   if (S.chaos) chaosUpdate(dt);
   if (typeof paradeUpdate === 'function') paradeUpdate(dt);
+  if (typeof grenUpdate === 'function') grenUpdate(dt);
   if (S.q === 'meet') meetCheck();
   const mv = moveVec();
   if (SC) updateInterior(dt, mv); else updateOutdoor(dt, mv);
@@ -598,6 +599,7 @@ function drawWorld() {
   for (const bn of BENCHES) if (bn.granny && bn.x > L - 80 && bn.x < Rr + 80 && bn.y > Tt - 80 && bn.y < B + 160) list.push({ y: bn.y, f: () => { spr('grandma', bn.x, bn.y + 6, 70, false); } });
   if (!P.car) list.push({ y: P.y, f: () => drawHero(P.x, P.y, P.face) });
   if (typeof paradeList === 'function') paradeList(list, L, Tt, Rr, B);
+  if (typeof grenList === 'function') grenList(list, L, Tt, Rr, B);
   list.sort((a, b) => a.y - b.y); list.forEach(o => o.f());
   if (P.car) { const c = P.car; ctx.save(); ctx.translate(c.x, c.y); spr(heroFrame(), 0, 18, 44, false); ctx.restore(); }
   // деньги/ключи на земле
