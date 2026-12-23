@@ -531,6 +531,7 @@ function update(dt) {
   P.hitT -= dt; P.shotT -= dt; if (P.shake > 0) P.shake -= dt;
   advanceTime(dt);
   if (S.chaos) chaosUpdate(dt);
+  if (typeof paradeUpdate === 'function') paradeUpdate(dt);
   if (S.q === 'meet') meetCheck();
   const mv = moveVec();
   if (SC) updateInterior(dt, mv); else updateOutdoor(dt, mv);
@@ -596,6 +597,7 @@ function drawWorld() {
   for (const p of G.peds) if (p.x > L - 80 && p.x < Rr + 80 && p.y > Tt - 80 && p.y < B + 160) list.push({ y: p.y, f: () => drawPed(p) });
   for (const bn of BENCHES) if (bn.granny && bn.x > L - 80 && bn.x < Rr + 80 && bn.y > Tt - 80 && bn.y < B + 160) list.push({ y: bn.y, f: () => { spr('grandma', bn.x, bn.y + 6, 70, false); } });
   if (!P.car) list.push({ y: P.y, f: () => drawHero(P.x, P.y, P.face) });
+  if (typeof paradeList === 'function') paradeList(list, L, Tt, Rr, B);
   list.sort((a, b) => a.y - b.y); list.forEach(o => o.f());
   if (P.car) { const c = P.car; ctx.save(); ctx.translate(c.x, c.y); spr(heroFrame(), 0, 18, 44, false); ctx.restore(); }
   // деньги/ключи на земле
@@ -662,7 +664,7 @@ function bubble(x, y, t) {
 }
 function drawFx() {
   for (const f of G.fx) {
-    const a = 1 - f.t / 0.5; ctx.globalAlpha = Math.max(0, a);
+    if (f.t < 0) continue; const a = 1 - f.t / 0.5; ctx.globalAlpha = Math.max(0, a);
     if (f.k === 'boom') { ctx.fillStyle = '#ff9a2e'; ctx.beginPath(); ctx.arc(f.x, f.y, 30 + f.t * 160, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe45e'; ctx.beginPath(); ctx.arc(f.x, f.y, 14 + f.t * 90, 0, 7); ctx.fill(); }
     else if (f.k === 'flash') { ctx.fillStyle = '#ffe45e'; ctx.beginPath(); ctx.arc(f.x, f.y, 10, 0, 7); ctx.fill(); }
     else if (f.k === 'punch') { ctx.font = '700 26px system-ui'; ctx.textAlign = 'center'; drawIcon(ctx, 'boom', f.x, f.y, 36); }
