@@ -13,7 +13,7 @@ const VOICE = { // f — тон, t — тембр, ms — скорость пе�
   man: { f: 230, t: 'square', ms: 34, every: 2, j: 0.15 }, guard: { f: 130, t: 'sawtooth', ms: 38, every: 2, j: 0.1 }, cat: { f: 820, t: 'sine', ms: 55, every: 3, j: 0.4, s: 200 },
   voice: { f: 300, t: 'sine', ms: 30, every: 3, j: 0.05 }, narrator: { f: 0, t: 'sine', ms: 22, every: 9, j: 0 } };
 const UI = {
-  anyOpen() { return dlg !== null || !$('title').classList.contains('hidden') || ['phone', 'shop', 'mapwrap', 'menu', 'cut', 'big', 'wheel', 'ewheel'].some(i => !$(i).classList.contains('hidden')); },
+  anyOpen() { return dlg !== null || !$('title').classList.contains('hidden') || ['phone', 'shop', 'mapwrap', 'menu', 'cut', 'big', 'wheel', 'ewheel', 'fight'].some(i => !$(i).classList.contains('hidden')); },
   dlgOpen() { return dlg !== null; },
   say(lines, done) { dlg = { lines, i: 0, done }; this.dlgShow(); },
   dlgShow() {
@@ -764,6 +764,7 @@ function miniDraw() {
   const edge = (x, y, col, r, ic2) => { let dx = (x - P.x) * k, dy = (y - P.y) * k; const d = Math.hypot(dx, dy), m = n / 2 - r - 4; if (d > m) { dx *= m / d; dy *= m / d; } c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(n / 2 + dx, n / 2 + dy, r, 0, 7); c.fill(); c.stroke(); if (ic2) { c.fillStyle = '#000'; c.font = '700 11px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ic2, n / 2 + dx, n / 2 + dy + 1); } };
   const q = questTarget(); if (q) edge(q.x, q.y, '#ffd23f', 8, '!');
   if (SPECIAL.home) edge(SPECIAL.home.front.x, SPECIAL.home.front.y, '#2ee66b', 7, '⌂');
+  if (window.zooMarker && !S.rhino) { const z = zooMarker(); if (z) edge(z.x, z.y, '#ff8a3a', 7, 'Z'); }
   if (S.waypoint) edge(S.waypoint.x, S.waypoint.y, '#ff3b6b', 7, '');
   const ang = P.car ? P.car.ang : (Math.abs(P.vx) + Math.abs(P.vy) > 8 ? Math.atan2(P.vy, P.vx) : (P.face < 0 ? Math.PI : 0)); c.save(); c.translate(n / 2, n / 2); c.rotate(ang);
   c.fillStyle = '#ff2d55'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(11, 0); c.lineTo(-7, 7); c.lineTo(-3, 0); c.lineTo(-7, -7); c.closePath(); c.fill(); c.stroke(); c.restore();

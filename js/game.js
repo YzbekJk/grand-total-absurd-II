@@ -535,6 +535,7 @@ function update(dt) {
   if (typeof paradeUpdate === 'function') paradeUpdate(dt);
   if (typeof grenUpdate === 'function') grenUpdate(dt);
   if (typeof sceneUpdate === 'function') sceneUpdate(dt);
+  if (typeof zooUpdate === 'function') zooUpdate(dt);
   if (S.q === 'meet') meetCheck();
   const mv = moveVec();
   if (SC) updateInterior(dt, mv); else updateOutdoor(dt, mv);
@@ -603,6 +604,7 @@ function drawWorld() {
   if (typeof paradeList === 'function') paradeList(list, L, Tt, Rr, B);
   if (typeof grenList === 'function') grenList(list, L, Tt, Rr, B);
   if (typeof sceneList === 'function') sceneList(list, L, Tt, Rr, B);
+  if (typeof zooList === 'function') zooList(list, L, Tt, Rr, B);
   list.sort((a, b) => a.y - b.y); list.forEach(o => o.f());
   if (P.car) { const c = P.car; ctx.save(); ctx.translate(c.x, c.y); spr(heroFrame(), 0, 18, 44, false); ctx.restore(); }
   // деньги/ключи на земле
