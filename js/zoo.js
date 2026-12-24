@@ -31,6 +31,7 @@ collideWorld = function (o, rad) {
 
 window.zooUpdate = function (dt) {
   const z = zooGet(); if (!z) return; FIGHT.cool -= dt; const R = ZOO.rh, pen = z.pen;
+  for (const q of G.peds) if (!q.far && !q.scene && !q.cine && !q.special && q.x > pen.x0 - 20 && q.x < pen.x1 + 20 && q.y > pen.y0 - 20 && q.y < pen.y1 + 20) q.far = true;   // в вольер носорога прохожие не заходят
   if (!S.rhino) { R.wt -= dt; if (R.wt <= 0) { R.tx = rnd(pen.x0 + 90, pen.x1 - 90); R.ty = rnd(pen.y0 + 70, pen.y1 - 60); R.wt = rnd(2.5, 5); }
     const dx = R.tx - R.x, dy = R.ty - R.y, d = Math.hypot(dx, dy); if (d > 6) { R.x += dx / d * 28 * dt; R.y += dy / d * 18 * dt; R.face = dx >= 0 ? 1 : -1; R.walk = true; } else R.walk = false; }
   else { R.x = z.cx; R.y = z.cy; R.walk = false; }
