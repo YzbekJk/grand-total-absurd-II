@@ -71,8 +71,10 @@ const UI = {
 $('bigOk').onclick = () => { $('big').classList.add('hidden'); const c = bigCb; bigCb = null; if (c) c(); };
 $('dlg').addEventListener('pointerdown', e => { e.stopPropagation(); if (dlg && dlg.lines[dlg.i].ch) return; UI.dlgNext(); });
 $('shopClose').onclick = () => $('shop').classList.add('hidden');
-$('bAct').onclick = () => doAction();
-$('bWeap').onclick = () => UI.openWheel(); $('bMap').onclick = () => UI.openMap(); $('bPhone').onclick = () => phoneOpen(); $('bMenu').onclick = () => UI.openMenu(); $('bGift').onclick = () => openGift();
+/* кнопки HUD срабатывают сразу при касании (pointerdown): click теряется, если другой палец держит джойстик при беге */
+const tapBtn = (id, fn) => { const b = $(id); if (!b) return; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); }); b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); }); };
+tapBtn('bAct', () => doAction());
+tapBtn('bWeap', () => UI.openWheel()); tapBtn('bMap', () => UI.openMap()); tapBtn('bPhone', () => phoneOpen()); tapBtn('bMenu', () => UI.openMenu()); tapBtn('bGift', () => openGift());
 $('mapClose').onclick = () => $('mapwrap').classList.add('hidden');
 $('mapClear').onclick = () => { S.waypoint = null; drawMap(); };
 $('mResume').onclick = () => $('menu').classList.add('hidden');
@@ -458,6 +460,11 @@ function makeShop(b) {
     sc.deco.push({ x: 250, y: 60, w: 140, h: 40, col: '#c58cff', label: 'ДИКИЕ СЛИВЫ', icon: 'plum', sign: true });
   }
   if (k === 'bank') sc.deco.push({ x: 220, y: 54, w: 200, h: 60, logo: true });
+  if (k === 'pharm' && typeof nvIs === 'function' && nvIs('B', 3)) {   // студия «хейтера» (миссия ветки «Блогер»)
+    sc.deco.push({ x: 290, y: 346, w: 200, h: 48, col: '#5b2fa0', label: 'ФОН ДЛЯ СЪЁМКИ' }); sc.deco.push({ x: 292, y: 396, w: 196, h: 8, col: '#ff4fa3', label: '' });
+    solid(sc, 262, 318, 30, 30, '#f4f4f4', 'Кольцевая лампа', ''); solid(sc, 196, 338, 38, 32, '#222', 'Камера', '');
+    sc.npcs.push({ kind: 'type1', x: 390, y: 318, alive: true, hp: 99, face: -1, static: true, role: 'hater', vx: 0, vy: 0, bubT: 99, bubble: 'Привет, подписчики! Это пародия!', shotT: 0, invul: true });
+  }
   exitItem(sc); return sc;
 }
 function takeBox(sc, guard) {

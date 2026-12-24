@@ -274,7 +274,7 @@ function buildEWheel() {
   if (!ewRaf) ewRaf = requestAnimationFrame(ewAnim);
 }
 function openEWheel() { if (UI.anyOpen()) return; buildEWheel(); $('ewheel').classList.remove('hidden'); if (!ewRaf) ewRaf = requestAnimationFrame(ewAnim); }
-$('bEmo').onclick = () => openEWheel();
+tapBtn('bEmo', () => openEWheel());
 $('ewheel').addEventListener('pointerdown', e => { if (e.target === $('ewheel')) $('ewheel').classList.add('hidden'); });
 $('ecenter').onclick = () => $('ewheel').classList.add('hidden');
 window.addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat) { if (!$('ewheel').classList.contains('hidden')) $('ewheel').classList.add('hidden'); else openEWheel(); } });

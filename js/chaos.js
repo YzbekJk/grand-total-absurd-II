@@ -45,8 +45,9 @@ function chaosUpdate(dt) {
   if (G.peds.length < 14 && Math.random() < 0.1) { const p = freeSpot(900); G.peds.push(mkPed(Math.random() < 0.5 ? 'man' : 'woman', p.x, p.y)); }
 }
 function spawnBoss() {
-  const C = CHAOS, ty = ['tomato', 'cat', 'rooster'][C.kills % 3], cat = ty === 'cat', hp = Math.round({ tomato: 1800, cat: 2600, rooster: 2200 }[ty] * (1 + C.bossLvl * 0.6)), p = freeSpot(650);
-  C.boss = { type: ty, x: p.x, y: p.y, hp, max: hp, at: 0, sh: 1.5, ph: 0, hit: 0, dash: 4, dt: 0, ang: 0 }; document.getElementById('chBoss').style.display = 'block'; document.querySelector('#chBoss b').textContent = { tomato: '🍅 МАРИО ПОМИДОР', cat: '🐱 КОСМИЧЕСКИЙ МАРСИК', rooster: '🐓 ЗОЛОТОЙ ПЕТУШОК' }[ty]; sfx.alarm(); P.shake = 0.6;
+  const C = CHAOS, ty = ['tomato', 'cat', 'rooster', 'egg'][C.kills % 4], cat = ty === 'cat', hp = Math.round({ tomato: 1800, cat: 2600, rooster: 2200, egg: 2400 }[ty] * (1 + C.bossLvl * 0.6)), p = freeSpot(650);
+  C.boss = { type: ty, x: p.x, y: p.y, hp, max: hp, at: 0, sh: 1.5, ph: 0, hit: 0, dash: 4, dt: 0, ang: 0 }; document.getElementById('chBoss').style.display = 'block'; document.querySelector('#chBoss b').textContent = { tomato: '🍅 МАРИО ПОМИДОР', cat: '🐱 КОСМИЧЕСКИЙ МАРСИК', egg: '🥚 ЧЕЛОВЕК-ЯЙЦО', rooster: '🐓 ЗОЛОТОЙ ПЕТУШОК' }[ty]; sfx.alarm(); P.shake = 0.6;
+  if (ty === 'egg') { toast('🥚 ЧЕЛОВЕК-ЯЙЦО! Следи за красными кругами и не дай себя укатать!', 5); return; }
   if (ty === 'rooster') { toast('🐓 ЗОЛОТОЙ ПЕТУШОК! Береги яйца и уши!', 5); return; }
   if (cat) { toast('🐱 Из космоса спустился МАРСИК! Бегай и стреляй!', 5); return; }
   toast('🍅 МАРИО ПОМИДОР вышел на сцену! (под его песню)', 5);
@@ -63,6 +64,14 @@ function updBoss(dt) {
     b.sh2 = (b.sh2 || 1.2) - dt; if (b.sh2 <= 0) { b.sh2 = f > 0.5 ? 1.5 : 1.0; const a0 = Math.atan2(P.y - b.y, P.x - b.x); for (let i = -1; i <= 1; i++) G.bullets.push({ x: b.x, y: b.y - 150, vx: Math.cos(a0 + i * 0.2) * 430, vy: Math.sin(a0 + i * 0.2) * 430, life: 2.4, dmg: 12, own: 'c' }); }
     b.kuk = (b.kuk == null ? 4 : b.kuk) - dt; if (b.kuk <= 0) { b.kuk = f > 0.5 ? 6 : 4; b.shout = 0.8; toast('🐓 КУ-КА-РЕ-КУУУ!', 1.2); sfx.alarm(); for (let i = 0; i < 28; i++) { const a = i / 28 * 6.28; G.bullets.push({ x: b.x, y: b.y - 120, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, life: 3, dmg: 10, own: 'c' }); } }
     b.shout = Math.max(0, (b.shout || 0) - dt); }
+  else if (b.type === 'egg') { // ходит за игроком, кидает яйца-гранаты по красным кругам, на половине HP начинает катиться
+    b.eg = b.eg || [];
+    if (b.roll > 0) { b.roll -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.spin = (b.spin || 0) + dt * 14; }
+    else { b.spin = (b.spin || 0) * 0.9; if (d > 150) { b.x += dx / d * sp * 0.9 * dt; b.y += dy / d * sp * 0.9 * dt; }
+      b.rl = (b.rl == null ? 5 : b.rl) - dt; if (b.rl <= 0 && f < 0.7) { b.rl = f > 0.35 ? 6 : 4; b.roll = 0.9; b.vx = dx / d * 560; b.vy = dy / d * 560; toast('🥚 Он катится!', 1.2); } }
+    b.th = (b.th == null ? 2 : b.th) - dt; if (b.th <= 0) { b.th = f > 0.5 ? 2.2 : 1.4; const n = f > 0.35 ? 1 : 3; for (let i = 0; i < n; i++) b.eg.push({ x: b.x, y: b.y - 150, tx: P.x + (n > 1 ? (i - 1) * 140 : 0) + rnd(-40, 40), ty: P.y + rnd(-40, 40), t: 0, dur: 1.1 }); sfx.alarm(); }
+    for (const e of b.eg) { e.t += dt; if (e.t >= e.dur && !e.done) { e.done = true; e.yolk = 2.5; G.fx.push({ t: 0, x: e.tx, y: e.ty, k: 'boom' }); sfx.hit(); const qx = P.car ? P.car.x : P.x, qy = P.car ? P.car.y : P.y; if (dist(qx, qy, e.tx, e.ty) < 100) hurtPlayer(18); } if (e.done) e.yolk -= dt; }
+    b.eg = b.eg.filter(e => !e.done || e.yolk > 0); }
   else if (d > 110) { b.x += dx / d * sp * dt; b.y += dy / d * sp * dt; }
   const px = P.car ? P.car.x : P.x, py = P.car ? P.car.y : P.y; if (dist(px, py, b.x, b.y) < (b.type === 'cat' ? 125 : 100))  { b.ch = (b.ch || 0) - dt; if (b.ch <= 0) { b.ch = 0.4; hurtPlayer(10); } }
   // выстрелы: кольцо помидоров, потом прицельные
@@ -84,6 +93,7 @@ function bossDead() {
 }
 function chaosDraw() {
   const b = CHAOS.boss; if (!b || SC) return;
+  if (b.type === 'egg') { drawEggMan(b); return; }
   if (b.type === 'cat') { const im = IMG.bossCat; if (!im || !im.width) return; const H = 270, W = H * im.width / im.height, bob = Math.sin(T * 2.2) * 12;
     ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 16, 110, 24, 0, 0, 7); ctx.fill(); ctx.translate(b.x, b.y - 130 + bob); ctx.rotate(Math.sin(T * 1.6) * 0.06 + (b.dt > 0 ? Math.sin(T * 30) * 0.08 : 0)); if (b.hit > 0) { ctx.shadowColor = '#fff'; ctx.shadowBlur = 40; }
     ctx.drawImage(im, -W / 2, -H / 2, W, H); if (b.hit > 0) { ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(im, -W / 2, -H / 2, W, H); } ctx.restore(); return; }
@@ -98,4 +108,32 @@ function chaosDraw() {
   ctx.translate(b.x, b.y - 10 + bob); if (b.hit > 0) { ctx.shadowColor = '#fff'; ctx.shadowBlur = 40; }
   const s = 1 + Math.sin(T * 6) * 0.025; ctx.scale(s, s); ctx.drawImage(im, k * fw, 0, fw, fh, -W / 2, -H, W, H); ctx.restore();
   if (b.hit > 0) { ctx.save(); ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'lighter'; ctx.translate(b.x, b.y - 10 + bob); ctx.drawImage(im, k * fw, 0, fw, fh, -W / 2, -H, W, H); ctx.restore(); }
+}
+
+/* ---- человек-яйцо: рисуется кодом ---- */
+function drawEggMan(b) {
+  const f = b.hp / b.max, rolling = b.roll > 0, walk = Math.sin(T * 9), look = Math.atan2(P.y - b.y, P.x - b.x);
+  for (const e of b.eg || []) {
+    if (!e.done) { const k = Math.min(1, e.t / e.dur); ctx.save(); ctx.strokeStyle = 'rgba(255,40,40,' + (0.5 + 0.4 * Math.sin(T * 20)) + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.tx, e.ty, 100 * (1 - k * 0.15), 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(255,40,40,' + (0.08 + k * 0.2) + ')'; ctx.fill();
+      const x = e.x + (e.tx - e.x) * k, y = e.y + (e.ty - e.y) * k - Math.sin(k * Math.PI) * 230; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(e.x + (e.tx - e.x) * k, e.y + 150 + (e.ty - e.y - 150) * k, 14, 6, 0, 0, 7); ctx.fill();
+      ctx.translate(x, y); ctx.rotate(k * 9); ctx.fillStyle = '#fff6df'; ctx.strokeStyle = '#8a7a50'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, 0, 14, 19, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); }
+    else { ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, e.yolk / 1.2)); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(e.tx, e.ty, 70, 38, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#ffc61a'; ctx.beginPath(); ctx.ellipse(e.tx + 6, e.ty - 2, 26, 16, 0, 0, 7); ctx.fill(); ctx.restore(); }
+  }
+  ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 6, rolling ? 80 : 70, 18, 0, 0, 7); ctx.fill(); ctx.translate(b.x, b.y);
+  if (b.hit > 0) { ctx.shadowColor = '#fff'; ctx.shadowBlur = 36; }
+  if (!rolling) {   // ноги в кроссовках
+    ctx.strokeStyle = '#e8b890'; ctx.lineWidth = 12; ctx.lineCap = 'round'; for (const s of [-1, 1]) { const w = walk * s * 14; ctx.beginPath(); ctx.moveTo(s * 28, -86); ctx.lineTo(s * 30 + w * 0.3, -40); ctx.lineTo(s * 30 + w, -6); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#c4122f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(s * 30 + w + 6, -2, 24, 11, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#e8b890'; ctx.lineWidth = 12; }
+    // руки
+    const up = b.th != null && b.th < 0.5; ctx.beginPath(); ctx.moveTo(-72, -150); ctx.lineTo(-100, up ? -250 : -110); ctx.moveTo(72, -150); ctx.lineTo(100, up ? -250 : -110); ctx.stroke(); ctx.fillStyle = '#e8b890'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 100, up ? -252 : -108, 12, 0, 7); ctx.fill(); }
+    ctx.translate(0, -172 + Math.abs(walk) * -4);
+  } else { ctx.translate(0, -90); ctx.rotate(b.spin || 0); }
+  const gr = ctx.createRadialGradient(-26, -40, 10, 0, 0, 110); gr.addColorStop(0, '#fffdf2'); gr.addColorStop(1, '#e9d9a8'); ctx.fillStyle = gr; ctx.strokeStyle = '#7a6a3a'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.ellipse(0, 0, 80, 102, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#6b5a2a'; ctx.lineWidth = 3; const cr = f < 0.7 ? 1 : 0, cr2 = f < 0.4 ? 1 : 0;
+  if (cr) { ctx.beginPath(); ctx.moveTo(-60, -50); ctx.lineTo(-38, -34); ctx.lineTo(-52, -16); ctx.lineTo(-30, 0); ctx.stroke(); } if (cr2) { ctx.beginPath(); ctx.moveTo(50, -66); ctx.lineTo(34, -40); ctx.lineTo(54, -24); ctx.lineTo(36, -4); ctx.moveTo(-20, 70); ctx.lineTo(-4, 52); ctx.lineTo(-22, 36); ctx.stroke(); ctx.fillStyle = '#ffc61a'; ctx.beginPath(); ctx.arc(34, -40, 6, 0, 7); ctx.fill(); }
+  if (!rolling || Math.cos(b.spin || 0) > -0.2) {
+    const ex = Math.cos(look) * 6, ey = Math.sin(look) * 5; for (const s of [-1, 1]) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#222'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(s * 28, -26, 17, 20, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(s * 28 + ex, -24 + ey, 7, 0, 7); ctx.fill(); ctx.strokeStyle = '#222'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(s * 46, -56 + 4); ctx.lineTo(s * 10, -46 - 8 + (f < 0.5 ? 6 : 0)); ctx.stroke(); }
+    ctx.fillStyle = '#7a1010'; ctx.strokeStyle = '#222'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-34, 22); ctx.quadraticCurveTo(0, 22 + (f < 0.5 ? 40 : 22), 34, 22); ctx.quadraticCurveTo(0, 14, -34, 22); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; for (let i = -2; i <= 2; i++) ctx.fillRect(i * 11 - 4, 20, 8, 7);
+    ctx.fillStyle = 'rgba(255,120,120,.5)'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 52, 8, 12, 8, 0, 0, 7); ctx.fill(); } }
+  ctx.restore();
 }

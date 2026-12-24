@@ -149,7 +149,7 @@ function mkCar(p) { const sp = CAR_SPEC[p.type]; return Object.assign({ speed: 0
 function initCars() {
   G.cars = CARS_PARKED.map(c => mkCar({ ...c }));
   const f = SPECIAL.home.front; let ry = HY[0]; for (const y of HY) if (Math.abs(y - f.y) < Math.abs(ry - f.y)) ry = y;   // Бабушкомобиль — рядом с домом
-  G.cars.push(mkCar({ x: f.x + 190, y: ry + 45, ang: 0, col: '#6b7077', type: 7, name: 'Бабушкомобиль' }));
+  if (S.chaos) G.cars.push(mkCar({ x: f.x + 190, y: ry + 45, ang: 0, col: '#6b7077', type: 7, name: 'Бабушкомобиль' }));
 }
 function carCircles(c) { const f = c.sp.len / 2 - c.sp.wid / 2, ca = Math.cos(c.ang), sa = Math.sin(c.ang); return [{ x: c.x + ca * f, y: c.y + sa * f }, { x: c.x, y: c.y }, { x: c.x - ca * f, y: c.y - sa * f }]; }
 function carRect(c) { return { x: c.x, y: c.y, a: c.ang, hl: c.sp.len / 2, hw: c.sp.wid / 2 }; }
